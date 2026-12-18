@@ -16,7 +16,27 @@
            box-shadow: 0 .4vh 0 rgba(0,0,0,.35); white-space: nowrap; }
   #title b { font-size: 3.6vh; font-style: italic; letter-spacing: .05em; }
   #title span { font-size: 2vh; margin-left: 1.6vh; color: #6b4a2b; }
-  #tag { position: fixed; bottom: 1.2vh; left: 1.6vh; color: #d9c49a; font-size: 1.6vh; font-family: system-ui, sans-serif; }
+  #tag { position: fixed; bottom: 1.2vh; right: 1.6vh; color: #d9c49a; font-size: 1.6vh; font-family: system-ui, sans-serif; }
+  /* Top right (King 12-18): who's doing what, as a list. The house is fitted to the left of it (fitCamera). */
+  .card { position: fixed; background: rgba(239,224,187,.96); border: .3vh solid #6b4a2b; border-radius: 1.2vh;
+          box-shadow: 0 .4vh 0 rgba(0,0,0,.35); color: #2e1f12; }
+  #list { top: 1.6vh; right: 1.6vh; width: 46vh; padding: 1.2vh 1.6vh 1.4vh; box-sizing: border-box; }
+  #list .lh { font-size: 2.2vh; font-weight: 700; font-style: italic; margin-bottom: .6vh; }
+  #list .row { display: grid; grid-template-columns: 15vh 1fr; align-items: baseline; gap: 1vh; padding: .55vh .2vh;
+               border-top: .15vh solid rgba(107,74,43,.35); font-size: 2.2vh; }
+  #list .row.head { border-top: 0; font-size: 1.6vh; color: #6b4a2b; font-weight: 700; padding-top: 0; }
+  #list .nm { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #list .dot { display: inline-block; width: 1.4vh; height: 1.4vh; border-radius: 50%; margin-right: .8vh; border: .15vh solid #2e1f12; }
+  #list .doing { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #list .doing small { font-size: 1.6vh; color: #6b4a2b; margin-left: .6vh; }
+  #list .done { color: #1f7a3a; font-weight: 700; }
+  /* Bottom left: music, only while a parent has set a YouTube link (parents' page). */
+  #music { left: 1.6vh; bottom: 1.6vh; padding: 1vh; display: none; align-items: center; gap: 1.4vh; }
+  #music.on { display: flex; }
+  #musicFrame { width: 32vh; height: 18vh; background: #222; border-radius: .8vh; overflow: hidden; }
+  #musicFrame iframe { width: 100%; height: 100%; border: 0; display: block; }
+  #music .ml { font-size: 2.2vh; font-weight: 700; font-style: italic; }
+  #music .mn { font-size: 1.6vh; color: #6b4a2b; max-width: 16vh; }
   .who { position: fixed; transform: translate(-50%, -100%); pointer-events: none; text-align: center; white-space: nowrap; }
   .who .nm { display: inline-block; font-size: 2.2vh; font-weight: 700; color: #2e1f12; background: rgba(250,241,216,.95);
              border: .3vh solid #888; border-radius: 1vh; padding: 0 1vh; box-shadow: 0 .25vh 0 rgba(0,0,0,.3); }
@@ -87,9 +107,12 @@
 <div id="stage"></div>
 <div id="title"><b>Family Map</b><span id="clock"></span></div>
 <div id="tag"></div>
+<div id="list" class="card"><div class="lh">Who's doing what</div><div id="rows"><div class="row head"><span>Who</span><span>Doing now</span></div></div></div>
+<div id="music" class="card"><div id="musicFrame"></div><div><div class="ml">&#127925; Music</div><div class="mn">Change or stop it on the parents' page.</div></div></div>
 <script type="module">
 /* Family Map — the living-room TV view of the house. Each person is a little walker in the room of what they
-   are doing now (state.people[].current from the hub). Shows the chores race only: never coins, never learning.
+   are doing now (state.people[].current from the hub), a who's-doing-what list top right and the parents' music
+   bottom left (King 12-18: this is the TV now; the chores race stays on the kids' page). Never coins, never learning.
    Same build as the TFL classroom (tfl-intake/pixel-classroom/classroom3d.html): three.js r170 served from
    ./vendor (no internet at run time), blocky people, walk with a bob, idle wander, DOM name tags.
    Mac mini only: needs ES modules + WebGL2, so it is not meant for the old Fire 7.
@@ -363,6 +386,11 @@ function buildHouse(h) {
 }
 function fitCamera() {
   const cx = (B.x0 + B.x1) / 2, cz = (B.z0 + B.z1) / 2, tilt = .62;   // radians from straight down: a slight angle
+  // The list card owns the top right, so the house fits in the space left of it: xr is the right edge (NDC) and
+  // the view is shifted so the house's middle sits in the middle of that space.
+  const listEl = document.getElementById('list'), W = innerWidth, Hh = innerHeight;
+  const xr = listEl ? 1 - 2 * (listEl.offsetWidth + innerHeight * .032) / W : .94, shift = (xr - .94) / 2;
+  camera.setViewOffset(W, Hh, -shift * W / 2, 0, W, Hh);
   const pts = [];
   for (const x of [B.x0 - 2, B.x1 + 2]) for (const z of [B.z0 - 2, B.z1 + 2]) for (const y of [0, 9]) pts.push(new THREE.Vector3(x, y, z));
   const look = new THREE.Vector3(cx, 0, cz);
@@ -370,7 +398,7 @@ function fitCamera() {
   for (let i = 0; i < 400; i++) {
     camera.position.set(cx, Math.cos(tilt) * dist, cz + Math.sin(tilt) * dist); camera.lookAt(look); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
     let ok = true;
-    for (const p of pts) { const v = p.clone().project(camera); if (Math.abs(v.x) > .94 || v.y > .80 || v.y < -.95) { ok = false; break; } }
+    for (const p of pts) { const v = p.clone().project(camera); if (v.x < -.94 || v.x > xr || v.y > .80 || v.y < -.95) { ok = false; break; } }
     if (ok) break; dist *= 1.03;
   }
 }
@@ -460,9 +488,61 @@ function setLabel(p, info) {
   p.cap.textContent = (info.current && info.current.chore) || '';
 }
 let lastSource = 'none', lastPeople = [];
+/* ---------------- the list (top right) and the music (bottom left) ---------------- */
+const okColor = function (c) { return /^#[0-9a-f]{3,8}$/i.test(String(c || '')) ? c : '#888'; };
+function renderList(ppl) {
+  const rows = document.getElementById('rows');
+  while (rows.children.length > 1) rows.removeChild(rows.lastChild);
+  const kids = ppl.filter(function (p) { return p.role !== 'parent'; }), pars = ppl.filter(function (p) { return p.role === 'parent'; });
+  for (const p of kids.concat(pars)) {
+    const cur = p.current || {}, kind = cur.kind || 'free', row = document.createElement('div'), nm = document.createElement('span'),
+          dot = document.createElement('span'), doing = document.createElement('span');
+    row.className = 'row'; nm.className = 'nm'; dot.className = 'dot'; dot.style.background = okColor(p.color); doing.className = 'doing';
+    nm.appendChild(dot); nm.appendChild(document.createTextNode(p.name || p.id));
+    if (kind === 'chore') {
+      doing.textContent = '\u{1F9F9} ' + (cur.chore || '');
+      if (cur.room) { const sm = document.createElement('small'); sm.textContent = '\u00b7 ' + cur.room; doing.appendChild(sm); }
+    } else if (kind === 'status') doing.textContent = '\u{1F4AC} ' + (cur.chore || '');
+    else if (p.role === 'parent') doing.textContent = '\u2014';   // nothing set: a dash, so the row doesn't look broken
+    else { doing.textContent = '\u2728 ' + (cur.chore || 'Chores done'); doing.classList.add('done'); }
+    row.appendChild(nm); row.appendChild(doing); rows.appendChild(row);
+  }
+}
+// A YouTube link (watch, youtu.be, shorts, live, embed, playlist) -> a safe embed address, or ''. Same as tv.html
+// and parents.html: only an 11-character video id and a playlist id are taken from it.
+function musicEmbed(link) {
+  let u;
+  try { u = new URL(String(link || '').trim()); } catch (e) { return ''; }
+  if (u.protocol !== 'https:' || !/^(www\.|m\.|music\.)?(youtube\.com|youtu\.be)$/i.test(u.hostname)) return '';
+  let id = '', list = u.searchParams.get('list') || '';
+  if (/youtu\.be$/i.test(u.hostname)) id = u.pathname.split('/')[1] || '';
+  else if (u.pathname === '/watch') id = u.searchParams.get('v') || '';
+  else { const m = /^\/(shorts|live|embed)\/([^/?#]+)/.exec(u.pathname); if (m) id = m[2]; }
+  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) id = '';
+  if (!/^[A-Za-z0-9_-]{10,64}$/.test(list)) list = '';
+  const base = 'https://www.youtube-nocookie.com/embed/', tail = 'autoplay=1&loop=1&rel=0&playsinline=1';
+  if (id && list) return base + id + '?list=' + list + '&' + tail;
+  if (id) return base + id + '?playlist=' + id + '&' + tail;
+  if (list) return base + 'videoseries?list=' + list + '&' + tail;
+  return '';
+}
+window.musicEmbed = musicEmbed;
+let musicNow = null;
+function updateMusic(state) {
+  const src = musicEmbed(state && state.settings && state.settings.tvMusic);
+  if (src === musicNow) return;   // same song: leave the player alone, so a poll never restarts it
+  musicNow = src;
+  const panel = document.getElementById('music'), box = document.getElementById('musicFrame');
+  box.innerHTML = '';
+  if (!src) { panel.classList.remove('on'); return; }
+  const f = document.createElement('iframe');
+  f.src = src; f.title = 'Music'; f.allow = 'autoplay; encrypted-media'; f.referrerPolicy = 'strict-origin-when-cross-origin';
+  box.appendChild(f); panel.classList.add('on');
+}
 function renderMap(state) {
   if (!state || !state.people) return;
   lastPeople = state.people;
+  renderList(state.people); updateMusic(state);
   if (!built) return;
   const seen = {};
   let kidIdx = 0, parIdx = 0;
