@@ -141,26 +141,33 @@ import * as THREE from 'three';
    x grows to the right on the sketch, z grows DOWN the sketch (toward the TV watcher). People walk room to room
    through the doors (shortest chain of doors); with no doors they walk straight.
    --------------------------------------------------------------------------------------------------------- */
-const HOUSE = {
+const HOUSE = {   // King's house, from his walkthrough videos (12-18). Sizes in feet are estimates; z grows toward the street.
   name: '',
   rooms: [
-    { name: 'Bedroom 1',    x: 0,  z: 0,  w: 13, d: 14, color: '#a9bfd1' },
-    { name: 'Bedroom 2',    x: 13, z: 0,  w: 13, d: 14, color: '#c3b3d1' },
-    { name: 'Bathroom',     x: 26, z: 0,  w: 9,  d: 14, color: '#a8d0cc' },
-    { name: 'Bedroom 3',    x: 35, z: 0,  w: 13, d: 14, color: '#d6c08f' },
-    { name: 'Main bedroom', x: 48, z: 0,  w: 18, d: 14, color: '#d3a9a0' },
-    { name: 'Hall',         x: 0,  z: 14, w: 66, d: 4,  color: '#d8c7a0', props: false },
-    { name: 'Living room',  x: 0,  z: 18, w: 28, d: 22, color: '#c9b27c' },
-    { name: 'Kitchen',      x: 28, z: 18, w: 20, d: 22, color: '#e0c68a' },
-    { name: 'Laundry',      x: 48, z: 18, w: 8,  d: 22, color: '#b9c4b0' },
-    { name: 'Garage',       x: 56, z: 18, w: 22, d: 22, color: '#a8a296' },
-    { name: 'Outside',      x: 0,  z: 40, w: 78, d: 16, color: '#9dbb78', outdoor: true, aliases: ['yard', 'backyard', 'front yard', 'porch', 'patio', 'driveway'] }
+    { name: "Boys' bedroom",   x: 0,  z: 0,  w: 22, d: 22, color: '#a9bfd1', aliases: ['garage', "boys' room", 'boys room'] },   // the old 2-car garage
+    { name: "Boys' closet",    x: 0,  z: 22, w: 22, d: 5,  color: '#bfb39a', props: false },
+    { name: 'Laundry',         x: 22, z: 0,  w: 9,  d: 16, color: '#b9c4b0' },
+    { name: 'Master bedroom',  x: 31, z: 0,  w: 17, d: 16, color: '#c3b3d1' },
+    { name: 'Master bath',     x: 48, z: 0,  w: 9,  d: 9,  color: '#a8d0cc' },
+    { name: 'Master closet',   x: 48, z: 9,  w: 9,  d: 7,  color: '#bfb39a', props: false },
+    { name: 'Kitchen',         x: 22, z: 16, w: 17, d: 16, color: '#e0c68a', aliases: ['dining', 'dining room'] },
+    { name: 'Living room',     x: 39, z: 16, w: 18, d: 16, color: '#c9b27c' },
+    { name: 'Corner bedroom',  x: 57, z: 16, w: 13, d: 20, color: '#d6c08f' },
+    { name: 'Entry',           x: 31, z: 32, w: 8,  d: 14, color: '#d8c7a0', props: false, aliases: ['entryway', 'front door', 'foyer'] },
+    { name: 'Hall',            x: 39, z: 32, w: 18, d: 4,  color: '#d8c7a0', props: false },
+    { name: 'Pink bedroom',    x: 39, z: 36, w: 11, d: 10, color: '#e6b3c3' },
+    { name: "Boys' bathroom",  x: 50, z: 36, w: 7,  d: 10, color: '#a8d0cc', aliases: ['bathroom', 'hall bath', 'kids bathroom'] },
+    { name: 'Driveway',        x: 0,  z: 27, w: 22, d: 19, color: '#9a968c', outdoor: true, props: false },
+    { name: 'Outside',         x: 0,  z: 46, w: 70, d: 14, color: '#9dbb78', outdoor: true, aliases: ['yard', 'backyard', 'front yard', 'porch', 'patio', 'walkway'] }
   ],
   doors: [
-    { x: 6.5, z: 14 }, { x: 19.5, z: 14 }, { x: 30.5, z: 14 }, { x: 41.5, z: 14 }, { x: 57, z: 14 },   // bedrooms, bath -> hall
-    { x: 14, z: 18, w: 6 }, { x: 38, z: 18 }, { x: 52, z: 18 },                                        // hall -> living, kitchen, laundry
-    { x: 28, z: 29, w: 8 }, { x: 56, z: 29 }, { x: 48, z: 29 },                                        // living-kitchen, laundry-garage, kitchen-laundry
-    { x: 14, z: 40, w: 4 }, { x: 38, z: 40 }, { x: 67, z: 40, w: 14 }                                  // out to the yard (the last is the garage door)
+    { x: 35, z: 46 },                      // front door: walkway -> entry
+    { x: 35, z: 32 }, { x: 39, z: 34 },    // entry -> kitchen, entry -> hall
+    { x: 44.5, z: 36 }, { x: 53.5, z: 36 }, { x: 57, z: 33 },   // hall -> pink bedroom, boys' bathroom, corner bedroom
+    { x: 48, z: 32, w: 6 }, { x: 39, z: 24, w: 8 },             // hall -> living room, living room <-> kitchen
+    { x: 26.5, z: 16 }, { x: 31, z: 8 }, { x: 22, z: 8 },       // kitchen -> laundry -> master bedroom / boys' bedroom
+    { x: 48, z: 4.5 }, { x: 48, z: 12.5 },                      // master -> bath, closet
+    { x: 11, z: 22 }                                            // boys' bedroom -> their closet
   ],
   homes: {}
 };
