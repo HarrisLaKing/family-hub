@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family Map</title>
+<link rel="icon" href="data:,">
+<style>
+  /* Living-room TV view (Mac mini over HDMI, 1920x1080 or 1280x720). Nothing to click. Sizes in vh so both fit. */
+  html, body { margin: 0; height: 100%; background: #2a1c11; overflow: hidden; cursor: none;
+               font-family: Georgia, "Times New Roman", serif; }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; }
+  #title { position: fixed; top: 1.6vh; left: 50%; transform: translateX(-50%); color: #3b2716; text-align: center;
+           background: #efe0bb; border: .3vh solid #6b4a2b; border-radius: 1vh; padding: .6vh 2.4vh;
+           box-shadow: 0 .4vh 0 rgba(0,0,0,.35); white-space: nowrap; }
+  #title b { font-size: 3.6vh; font-style: italic; letter-spacing: .05em; }
+  #title span { font-size: 2vh; margin-left: 1.6vh; color: #6b4a2b; }
+  #tag { position: fixed; bottom: 1.2vh; left: 1.6vh; color: #d9c49a; font-size: 1.6vh; font-family: system-ui, sans-serif; }
+  .who { position: fixed; transform: translate(-50%, -100%); pointer-events: none; text-align: center; white-space: nowrap; }
+  .who .nm { display: inline-block; font-size: 2.2vh; font-weight: 700; color: #2e1f12; background: rgba(250,241,216,.95);
+             border: .3vh solid #888; border-radius: 1vh; padding: 0 1vh; box-shadow: 0 .25vh 0 rgba(0,0,0,.3); }
+  .who .cap { font-size: 1.6vh; font-style: italic; color: #fff8e6; background: rgba(46,31,18,.82); border-radius: .8vh;
+              padding: .1vh .9vh; margin-top: .3vh; display: inline-block; max-width: 22vh; overflow: hidden; text-overflow: ellipsis; }
+  .who .cap:empty { display: none; }
+</style>
+<script>
+/* FH-HUB START — Family Hub client, v1. Canonical copy: kids-learning/family-hub/site/hub.js.
+   Apps on harrislaking.github.io share one origin, so they share localStorage: the person picked on the
+   kids' page, the hub link and the send queue are the same in every app. Copy this block whole. */
+(function (root) {
+  var BUILT_IN = '';   // the Sheet's /exec link; set once King deploys (FH contract, CONTRACT.md)
+  var K = {url: 'fh.url', person: 'fh.person', queue: 'fh.queue', last: 'fh.last'};
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+  function q() { try { return JSON.parse(ls(K.queue) || '[]'); } catch (e) { return []; } }
+  (function () { var m = /[?&]hub=([^&]+)/.exec(root.location ? root.location.search : ''); if (m) ls(K.url, decodeURIComponent(m[1])); })();
+  var FH = {
+    url: function () { return ls(K.url) || BUILT_IN; },
+    person: function () { try { return JSON.parse(ls(K.person) || 'null'); } catch (e) { return null; } },   // {id, name}
+    setPerson: function (p) { ls(K.person, p ? JSON.stringify({id: p.id, name: p.name}) : null); },
+    last: function () { try { return JSON.parse(ls(K.last) || 'null'); } catch (e) { return null; } },   // last state seen (offline)
+    state: function () {
+      var u = FH.url(); if (!u) return Promise.reject(new Error('no hub link'));
+      return fetch(u + (u.indexOf('?') < 0 ? '?' : '&') + 'fh=state', {redirect: 'follow'}).then(function (r) { return r.json(); })
+        .then(function (s) { if (s && s.ok) ls(K.last, JSON.stringify(s)); return s; });
+    },
+    // Send now; resolves with the new state (or {ok:false,error}). Use for things a person waits on.
+    post: function (x) {
+      var u = FH.url(); if (!u) return Promise.reject(new Error('no hub link'));
+      x.fh = x.fh || x.action;
+      return fetch(u, {method: 'POST', redirect: 'follow', body: JSON.stringify(x)}).then(function (r) { return r.json(); })
+        .then(function (s) { if (s && s.ok && s.people) ls(K.last, JSON.stringify(s)); return s; });
+    },
+    // Queue a learning event and try to send. Survives offline; sent later from any app.
+    earn: function (app, ref) {
+      var p = FH.person(); if (!p) return false;
+      var list = q(); list.push({fh: 'learn', person: p.id, app: app, ref: String(ref).slice(0, 80), at: new Date().toISOString()});
+      ls(K.queue, JSON.stringify(list.slice(-100))); FH.flush(); return true;
+    },
+    flush: function () {
+      var list = q(); if (!list.length || !FH.url() || (root.navigator && root.navigator.onLine === false)) return Promise.resolve();
+      var x = list[0];
+      return FH.post(x).then(function (s) {
+        var rest = q().filter(function (y) { return !(y.at === x.at && y.ref === x.ref); }); ls(K.queue, JSON.stringify(rest));
+        if (rest.length) return FH.flush();
+      }, function () {});
+    },
+    coins: function () { var s = FH.last(), p = FH.person(); if (!s || !p) return null;
+      var me = (s.people || []).filter(function (o) { return o.id === p.id; })[0]; return me ? me.coins : null; },
+    // Spend: needs the network (the Sheet holds the balance). Resolves {ok, coins} or {ok:false, error}.
+    spend: function (app, coins, item) {
+      var p = FH.person(); if (!p) return Promise.resolve({ok: false, error: 'pick who you are on the Family Hub page'});
+      return FH.post({fh: 'spend', person: p.id, app: app, coins: coins, item: item}).then(function (s) {
+        var me = s.people ? s.people.filter(function (o) { return o.id === p.id; })[0] : null;
+        return {ok: !!s.ok, error: s.error, coins: me ? me.coins : null};
+      }, function () { return {ok: false, error: 'no connection'}; });
+    }
+  };
+  root.FH = FH;
+  if (root.addEventListener) root.addEventListener('online', function () { FH.flush(); });
+})(typeof window !== 'undefined' ? window : this);
+/* FH-HUB END */
+</script>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="title"><b>Family Map</b><span id="clock"></span></div>
+<div id="tag"></div>
+<script type="module">
+/* Family Map — the living-room TV view of the house. Each person is a little walker in the room of what they
+   are doing now (state.people[].current from the hub). Shows the chores race only: never coins, never learning.
+   Same build as the TFL classroom (tfl-intake/pixel-classroom/classroom3d.html): three.js r170 served from
+   ./vendor (no internet at run time), blocky people, walk with a bob, idle wander, DOM name tags.
+   Mac mini only: needs ES modules + WebGL2, so it is not meant for the old Fire 7.
+   URL: ?hub=<exec link> (saved by hub.js) · ?house=<url to a house JSON> · ?demo=1 (made-up Kid A–E, no hub). */
+import * as THREE from 'three';
+
+/* ---------------------------------------------------------------------------------------------------------
+   THE HOUSE. Placeholder single-story plan until the family's real sketch is typed in. To swap it, either
+   edit HOUSE below or serve a JSON file of the same shape and open map.html?house=<url>.
+
+   {
+     "name":  "Our house",                       // optional, shown in the title
+     "rooms": [                                  // every room is a rectangle; an L-shaped room = two rectangles
+       { "name": "Bedroom 1",                    // spell it the way the Chores tab's room column does
+         "x": 0, "z": 0,                         // FEET from the sketch's top-left corner to the room's top-left
+         "w": 13, "d": 14,                       // FEET: w = left-to-right, d = top-to-bottom on the sketch
+         "color": "#9fb4c8",                     // optional floor wash
+         "outdoor": false,                       // optional: true = no walls, grass (Outside/Yard are outdoor anyway)
+         "aliases": ["Kids room"],               // optional extra words the Chores tab might use for this room
+         "props": true }                         // optional: false = no bed/couch/car drawn in it
+     ],
+     "doors": [ { "x": 6.5, "z": 14, "w": 3 } ], // a door sits ON a wall line between two rooms (or a room and the
+                                                 // yard); x,z = middle of the opening in feet, w = width (default 3)
+     "homes": { "Kid A": "Bedroom 1" }           // optional: person name (as on the People tab) -> their bedroom
+   }
+   x grows to the right on the sketch, z grows DOWN the sketch (toward the TV watcher). People walk room to room
+   through the doors (shortest chain of doors); with no doors they walk straight.
+   --------------------------------------------------------------------------------------------------------- */
+const HOUSE = {
+  name: '',
+  rooms: [
+    { name: 'Bedroom 1',    x: 0,  z: 0,  w: 13, d: 14, color: '#a9bfd1' },
+    { name: 'Bedroom 2',    x: 13, z: 0,  w: 13, d: 14, color: '#c3b3d1' },
+    { name: 'Bathroom',     x: 26, z: 0,  w: 9,  d: 14, color: '#a8d0cc' },
+    { name: 'Bedroom 3',    x: 35, z: 0,  w: 13, d: 14, color: '#d6c08f' },
+    { name: 'Main bedroom', x: 48, z: 0,  w: 18, d: 14, color: '#d3a9a0' },
+    { name: 'Hall',         x: 0,  z: 14, w: 66, d: 4,  color: '#d8c7a0', props: false },
+    { name: 'Living room',  x: 0,  z: 18, w: 28, d: 22, color: '#c9b27c' },
+    { name: 'Kitchen',      x: 28, z: 18, w: 20, d: 22, color: '#e0c68a' },
+    { name: 'Laundry',      x: 48, z: 18, w: 8,  d: 22, color: '#b9c4b0' },
+    { name: 'Garage',       x: 56, z: 18, w: 22, d: 22, color: '#a8a296' },
+    { name: 'Outside',      x: 0,  z: 40, w: 78, d: 16, color: '#9dbb78', outdoor: true, aliases: ['yard', 'backyard', 'front yard', 'porch', 'patio', 'driveway'] }
+  ],
+  doors: [
+    { x: 6.5, z: 14 }, { x: 19.5, z: 14 }, { x: 30.5, z: 14 }, { x: 41.5, z: 14 }, { x: 57, z: 14 },   // bedrooms, bath -> hall
+    { x: 14, z: 18, w: 6 }, { x: 38, z: 18 }, { x: 52, z: 18 },                                        // hall -> living, kitchen, laundry
+    { x: 28, z: 29, w: 8 }, { x: 56, z: 29 }, { x: 48, z: 29 },                                        // living-kitchen, laundry-garage, kitchen-laundry
+    { x: 14, z: 40, w: 4 }, { x: 38, z: 40 }, { x: 67, z: 40, w: 14 }                                  // out to the yard (the last is the garage door)
+  ],
+  homes: {}
+};
+
+const Q = new URLSearchParams(location.search);
+const tagEl = document.getElementById('tag'), stage = document.getElementById('stage'), clockEl = document.getElementById('clock');
+function setTag(t) { tagEl.textContent = t; }
+const norm = function (s) { return String(s == null ? '' : s).toLowerCase().replace(/\s+/g, ' ').trim(); };
+
+function validHouse(h) {
+  if (!h || !Array.isArray(h.rooms) || !h.rooms.length) return false;
+  return h.rooms.every(function (r) { return r && r.name && isFinite(r.x) && isFinite(r.z) && r.w > 0 && r.d > 0; });
+}
+function loadHouse() {
+  const u = Q.get('house');
+  if (!u) return Promise.resolve(HOUSE);
+  return fetch(u, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (h) {
+    if (!validHouse(h)) throw new Error('bad house file');
+    return { name: h.name || '', rooms: h.rooms.map(function (r) { return Object.assign({}, r, { x: +r.x, z: +r.z, w: +r.w, d: +r.d }); }),
+             doors: (h.doors || []).filter(function (d) { return d && isFinite(d.x) && isFinite(d.z); }), homes: h.homes || {} };
+  }).catch(function () { setTag('⚠ Could not read the house file; showing the sample house'); return HOUSE; });
+}
+
+/* ---------------- room matching (pure: plan + person -> room name) ---------------- */
+const WORDS = [   // chore-room words -> words a room's name may contain
+  { has: ['outside', 'yard', 'porch', 'patio', 'driveway', 'garden'], room: ['outside', 'yard', 'garden', 'patio'] },
+  { has: ['living', 'family room', 'den', 'tv', 'couch'], room: ['living', 'family room', 'den'] },
+  { has: ['kitchen', 'dining', 'dishes'], room: ['kitchen', 'dining'] },
+  { has: ['bath', 'restroom', 'toilet', 'shower'], room: ['bath'] },
+  { has: ['laundry', 'utility', 'washer'], room: ['laundry', 'utility'] },
+  { has: ['garage'], room: ['garage'] },
+  { has: ['hall'], room: ['hall'] }
+];
+function makeMatcher(house) {
+  const rooms = house.rooms;
+  const byWords = function (ws) { return rooms.filter(function (r) { const n = norm(r.name); return ws.some(function (w) { return n.indexOf(w) >= 0; }); })[0]; };
+  const isMain = function (r) { return /main|master|parent/.test(norm(r.name)); };
+  const bedrooms = rooms.filter(function (r) { return /bed ?room/.test(norm(r.name)); });
+  const kidBeds = bedrooms.filter(function (r) { return !isMain(r); });
+  const homes = {};
+  Object.keys(house.homes || {}).forEach(function (k) { homes[norm(k)] = house.homes[k]; });
+  const named = function (n) { const t = norm(n); return rooms.filter(function (r) { return norm(r.name) === t; })[0]; };
+  function home(person, kidIdx) {
+    const h = homes[norm(person.name)] || homes[norm(person.id)];
+    if (h && named(h)) return named(h);
+    if (person.role === 'parent') return bedrooms.filter(isMain)[0] || bedrooms[0];
+    const list = kidBeds.length ? kidBeds : bedrooms;
+    return list.length ? list[Math.max(0, kidIdx) % list.length] : null;
+  }
+  function match(text, person, kidIdx) {
+    const t = norm(text); if (!t) return null;
+    const exact = named(t); if (exact) return exact;
+    if (/bed ?room|^bed$|my room/.test(t)) return home(person, kidIdx);
+    const al = rooms.filter(function (r) { return (r.aliases || []).some(function (a) { return norm(a) === t; }); })[0]; if (al) return al;
+    if (t.length >= 3) {
+      const part = rooms.filter(function (r) { const n = norm(r.name); return n.indexOf(t) >= 0 || t.indexOf(n) >= 0; })[0];
+      if (part) return part;
+    }
+    for (const g of WORDS) if (g.has.some(function (w) { return t.indexOf(w) >= 0; })) { const r = byWords(g.room); if (r) return r; }
+    return null;
+  }
+  const living = function () { return byWords(['living', 'family room', 'den']) || rooms.filter(function (r) { return !r.outdoor; })[0] || rooms[0]; };
+  function statusRoom(text) {
+    const t = norm(text);
+    if (/bike|outside|yard|scooter|ball/.test(t)) return byWords(['outside', 'yard', 'garden']) || living();
+    if (/youtube|game|tv|movie|show/.test(t)) return living();
+    if (/eat|snack|lunch|dinner|breakfast/.test(t)) return byWords(['kitchen', 'dining']) || living();
+    return named(t) || living();
+  }
+  // -> room object for this person now. kidIdx / parentIdx = their place among the kids / parents in state.people.
+  return function roomFor(person, kidIdx, parentIdx) {
+    const cur = person.current || {};
+    let r = null;
+    if (cur.kind === 'chore') r = match(cur.room, person, kidIdx) || match(cur.chore, person, kidIdx);
+    else if (cur.kind === 'status') r = statusRoom(cur.chore || person.doing);
+    else if (person.role === 'parent') r = parentIdx % 2 === 0 ? (byWords(['kitchen']) || living()) : living();
+    return r || living();
+  };
+}
+
+/* ---------------- three.js scene ---------------- */
+const LITE = Q.has('lite');   // ?lite=1: no shadows, no smoothing (a slow box, or the headless test browser)
+const renderer = new THREE.WebGLRenderer({ antialias: !LITE });
+renderer.setPixelRatio(LITE ? 1 : Math.min(1.25, window.devicePixelRatio || 1));
+renderer.shadowMap.enabled = !LITE;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2a1c11);
+const camera = new THREE.PerspectiveCamera(34, 16 / 9, 1, 2000);
+const M = function (c, o) { return new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .85 }, o || {})); };
+function box(w, h, d, mat, x, y, z, shadow) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); m.castShadow = shadow !== false; m.receiveShadow = true; scene.add(m); return m;
+}
+const INK = 0x4a3220, WALL_H = 2.6, WALL_T = .5;
+
+let H = null, B = null, roomFor = null, built = false;   // house, bounds {x0,x1,z0,z1}, matcher
+const rnd = function (a, b) { return a + Math.random() * (b - a); };
+const isOutdoor = function (r) { return !!r.outdoor || /outside|yard|garden/.test(norm(r.name)); };
+
+function parchment(w, h) {
+  const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d');
+  g.fillStyle = '#e8d4a4'; g.fillRect(0, 0, 1024, 1024);
+  for (let i = 0; i < 160; i++) {      // soft stains
+    const x = Math.random() * 1024, y = Math.random() * 1024, r = rnd(20, 120);
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(140,100,50,' + rnd(.03, .09).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(140,100,50,0)');
+    g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  for (let i = 0; i < 9000; i++) { g.fillStyle = 'rgba(90,60,30,' + rnd(.02, .08).toFixed(3) + ')'; g.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2); }
+  const v = g.createRadialGradient(512, 512, 300, 512, 512, 740);   // darker, burnt-looking edges
+  v.addColorStop(0, 'rgba(80,50,20,0)'); v.addColorStop(1, 'rgba(80,50,20,.55)'); g.fillStyle = v; g.fillRect(0, 0, 1024, 1024);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 1 }));
+  m.rotation.x = -Math.PI / 2; m.receiveShadow = true; return m;
+}
+function textPlane(text, widthFt) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
+  g.font = 'italic 700 64px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  let fs = 64; while (g.measureText(text).width > 490 && fs > 24) { fs -= 4; g.font = 'italic 700 ' + fs + 'px Georgia, serif'; }
+  g.fillStyle = 'rgba(58,38,20,.9)'; g.fillText(text, 256, 66);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(widthFt, widthFt / 4), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; return m;
+}
+const onLine = function (v, a) { return Math.abs(v - a) < .6; };
+function doorsOnEdge(r, edge) {   // doors lying on one edge of a room -> [{c, w}] along that edge
+  return H.doors.filter(function (d) {
+    if (edge === 'top' || edge === 'bottom') { const ez = edge === 'top' ? r.z : r.z + r.d; return onLine(d.z, ez) && d.x > r.x && d.x < r.x + r.w; }
+    const ex = edge === 'left' ? r.x : r.x + r.w; return onLine(d.x, ex) && d.z > r.z && d.z < r.z + r.d;
+  }).map(function (d) { return { c: edge === 'top' || edge === 'bottom' ? d.x : d.z, w: d.w || 3 }; });
+}
+function wallRuns(a0, a1, gaps) {   // [a0,a1] minus each gap -> list of [s,e]
+  let runs = [[a0, a1]];
+  for (const g of gaps) {
+    const s = g.c - g.w / 2, e = g.c + g.w / 2, next = [];
+    for (const r of runs) { if (e <= r[0] || s >= r[1]) next.push(r); else { if (s > r[0]) next.push([r[0], s]); if (e < r[1]) next.push([e, r[1]]); } }
+    runs = next;
+  }
+  return runs.filter(function (r) { return r[1] - r[0] > .2; });
+}
+function addProps(r) {
+  if (r.props === false) return;
+  const n = norm(r.name), x0 = r.x, z0 = r.z, cx = r.x + r.w / 2;
+  const wood = M(0x8a5a33), cloth = M(new THREE.Color(r.color || '#999').multiplyScalar(.7).getHex()), white = M(0xf4efe2);
+  if (/bed ?room/.test(n)) {
+    const big = /main|master|parent/.test(n), bw = big ? 6 : 3.6, bd = big ? 7 : 6.4, bx = x0 + 1 + bw / 2, bz = z0 + .8 + bd / 2;
+    box(bw, 1.2, bd, wood, bx, .6, bz); box(bw - .3, .5, bd - 1.6, cloth, bx, 1.4, bz + .6); box(bw - .6, .4, 1.1, white, bx, 1.4, z0 + 1.6);
+    box(bw, 2.6, .4, wood, bx, 1.3, z0 + .9);
+    box(2.4, 2.2, 1.6, wood, x0 + r.w - 2, 1.1, z0 + 1.3);                     // dresser
+  } else if (/bath/.test(n)) {
+    box(r.w - 2, 1.6, 2.6, white, cx, .8, z0 + 1.6); box(r.w - 2.8, .2, 1.8, M(0x7fb6c9), cx, 1.62, z0 + 1.6);
+    box(1.6, 1.4, 1.4, white, x0 + r.w - 1.4, .7, z0 + r.d - 3);
+  } else if (/kitchen/.test(n)) {
+    box(r.w - 2, 3, 2.2, M(0xb07a45), cx, 1.5, z0 + 1.4); box(r.w - 2, .2, 2.4, M(0xe9e2d0), cx, 3.05, z0 + 1.4);
+    box(2.6, 6, 2.4, white, x0 + r.w - 2, 3, z0 + 4.4);                         // fridge
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, .25, 20), wood); t.position.set(x0 + 5.5, 2.5, z0 + r.d / 2 + 1); t.castShadow = true; scene.add(t);
+    box(.4, 2.4, .4, wood, x0 + 5.5, 1.2, z0 + r.d / 2 + 1);
+  } else if (/living|family room|den/.test(n)) {
+    const rug = new THREE.Mesh(new THREE.PlaneGeometry(r.w * .5, r.d * .4), M(0xa4492f)); rug.rotation.x = -Math.PI / 2; rug.position.set(cx, .05, z0 + r.d * .5); rug.receiveShadow = true; scene.add(rug);
+    box(10, 1.6, 3, M(0x5d6f8c), cx, .8, z0 + 2.4); box(10, 2.6, .9, M(0x4c5d78), cx, 1.6, z0 + 1.3);
+    box(1, 2.4, 3, M(0x4c5d78), cx - 5, 1.2, z0 + 2.4); box(1, 2.4, 3, M(0x4c5d78), cx + 5, 1.2, z0 + 2.4);
+    box(6, 3.4, .4, M(0x1a1a1a), x0 + 2, 3, z0 + r.d - 4).rotation.y = Math.PI / 2;   // the TV on the left wall
+  } else if (/laundry|utility/.test(n)) {
+    box(2.6, 3, 2.6, white, x0 + 1.8, 1.5, z0 + 2); box(2.6, 3, 2.6, white, x0 + r.w - 1.8, 1.5, z0 + 2);
+    const dr = new THREE.Mesh(new THREE.CylinderGeometry(.8, .8, .1, 16), M(0x445566)); dr.rotation.x = Math.PI / 2; dr.position.set(x0 + 1.8, 1.8, z0 + 3.35); scene.add(dr);
+  } else if (/garage/.test(n)) {
+    const car = M(0x7d2a2a), gl = M(0x9fc3d6);
+    box(7, 2.4, 15, car, x0 + r.w - 6, 1.6, z0 + r.d / 2); box(6, 1.8, 7, gl, x0 + r.w - 6, 3.7, z0 + r.d / 2 + .5);
+    for (const dx of [-3.2, 3.2]) for (const dz of [-5, 5]) box(.8, 1.6, 2.2, M(0x222222), x0 + r.w - 6 + dx, .8, z0 + r.d / 2 + dz);
+    box(r.w * .35, 3.5, 1.4, M(0x6e6e6e), x0 + r.w * .25, 1.75, z0 + 1);        // workbench
+  } else if (isOutdoor(r)) {
+    const leaf = M(0x3f7a35), trunk = M(0x6b4a2b);
+    const spots = [[.06, .3], [.94, .35], [.3, .8], [.6, .75], [.82, .82]];
+    for (const s of spots) {
+      const tx = r.x + r.w * s[0], tz = r.z + r.d * s[1];
+      box(.9, 3, .9, trunk, tx, 1.5, tz);
+      const c = new THREE.Mesh(new THREE.SphereGeometry(2.6, 12, 10), leaf); c.position.set(tx, 4.6, tz); c.castShadow = true; scene.add(c);
+    }
+  }
+}
+function buildHouse(h) {
+  H = h; roomFor = makeMatcher(h);
+  B = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
+  for (const r of h.rooms) { B.x0 = Math.min(B.x0, r.x); B.x1 = Math.max(B.x1, r.x + r.w); B.z0 = Math.min(B.z0, r.z); B.z1 = Math.max(B.z1, r.z + r.d); }
+  const cx = (B.x0 + B.x1) / 2, cz = (B.z0 + B.z1) / 2, W = B.x1 - B.x0, D = B.z1 - B.z0;
+  const ground = parchment(W + 24, D + 24); ground.position.set(cx, 0, cz); scene.add(ground);
+  scene.add(new THREE.HemisphereLight(0xfff4dc, 0x5a4026, 1.25));
+  const sun = new THREE.DirectionalLight(0xfff0d8, 1.5);
+  sun.position.set(cx - W * .3, Math.max(W, D) * 1.2, cz + D * .5); sun.target.position.set(cx, 0, cz); scene.add(sun.target);
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  const R = Math.max(W, D) * .8; Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: Math.max(W, D) * 4 });
+  scene.add(sun);
+  const wallMat = M(INK), trimMat = M(0x2f1f12);
+  for (const r of h.rooms) {
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(r.w - .3, r.d - .3),
+      new THREE.MeshStandardMaterial({ color: r.color || '#c8b48a', transparent: true, opacity: isOutdoor(r) ? .7 : .55, roughness: 1 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.set(r.x + r.w / 2, .03, r.z + r.d / 2); floor.receiveShadow = true; scene.add(floor);
+    const lw = Math.min(r.w * .85, 14), lab = textPlane(r.name, lw);
+    lab.position.set(r.x + r.w / 2, .08, r.z + r.d - Math.min(3.8, r.d * .4)); scene.add(lab);   // clear of the wall in front
+    if (!isOutdoor(r)) for (const e of ['top', 'bottom', 'left', 'right']) {
+      const gaps = doorsOnEdge(r, e), horiz = e === 'top' || e === 'bottom';
+      const fixed = e === 'top' ? r.z : e === 'bottom' ? r.z + r.d : e === 'left' ? r.x : r.x + r.w;
+      for (const run of wallRuns(horiz ? r.x : r.z, horiz ? r.x + r.w : r.z + r.d, gaps)) {
+        const len = run[1] - run[0] + (horiz ? WALL_T : 0), mid = (run[0] + run[1]) / 2;
+        if (horiz) box(len, WALL_H, WALL_T, wallMat, mid, WALL_H / 2, fixed); else box(WALL_T, WALL_H, len, wallMat, fixed, WALL_H / 2, mid);
+      }
+      for (const g of gaps) {   // a dark threshold where each door is
+        if (horiz) box(g.w, .08, WALL_T + .3, trimMat, g.c, .06, fixed, false); else box(WALL_T + .3, .08, g.w, trimMat, fixed, .06, g.c, false);
+      }
+    }
+    addProps(r);
+  }
+  // door graph: which rooms each door joins
+  const touches = function (r, d) {
+    return ((onLine(d.z, r.z) || onLine(d.z, r.z + r.d)) && d.x > r.x && d.x < r.x + r.w) ||
+           ((onLine(d.x, r.x) || onLine(d.x, r.x + r.w)) && d.z > r.z && d.z < r.z + r.d);
+  };
+  H.links = H.doors.map(function (d) { return { d: d, rooms: H.rooms.filter(function (r) { return touches(r, d); }) }; });
+  if (H.name) document.querySelector('#title b').textContent = H.name;
+  resize(); built = true;
+}
+function fitCamera() {
+  const cx = (B.x0 + B.x1) / 2, cz = (B.z0 + B.z1) / 2, tilt = .62;   // radians from straight down: a slight angle
+  const pts = [];
+  for (const x of [B.x0 - 2, B.x1 + 2]) for (const z of [B.z0 - 2, B.z1 + 2]) for (const y of [0, 9]) pts.push(new THREE.Vector3(x, y, z));
+  const look = new THREE.Vector3(cx, 0, cz);
+  let dist = 20;
+  for (let i = 0; i < 400; i++) {
+    camera.position.set(cx, Math.cos(tilt) * dist, cz + Math.sin(tilt) * dist); camera.lookAt(look); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
+    let ok = true;
+    for (const p of pts) { const v = p.clone().project(camera); if (Math.abs(v.x) > .94 || v.y > .80 || v.y < -.95) { ok = false; break; } }
+    if (ok) break; dist *= 1.03;
+  }
+}
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  if (B) fitCamera();
+}
+addEventListener('resize', resize);
+
+/* ---------------- people ---------------- */
+const hash = function (s) { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
+const SKINS = [0x8d5524, 0xc68642, 0xe0ac69, 0xf1c27d, 0x5c3a1e, 0xa1665e];
+const HAIRS = [0x1b1b1b, 0x3b2314, 0x6a4e2e, 0xb5651d, 0x2b2b2b];
+const people = new Map();
+const WALK = 7, STROLL = 2.4;    // feet per second
+
+function makePerson(info) {
+  const id = info.id, adult = info.role === 'parent', h = hash(id), g = new THREE.Group();
+  const shirt = M(info.color || '#888888'), skin = M(SKINS[h % SKINS.length]), pants = M(adult ? 0x2d2d3a : 0x34495e);
+  const part = function (geo, mat, x, y, z) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  const legL = new THREE.Group(), legR = new THREE.Group(); legL.position.set(-.2, 1, 0); legR.position.set(.2, 1, 0); g.add(legL, legR);
+  for (const L of [legL, legR]) { const m = new THREE.Mesh(new THREE.BoxGeometry(.3, 1, .3), pants); m.position.y = -.5; m.castShadow = true; L.add(m); }
+  part(new THREE.BoxGeometry(.8, 1.1, .5), shirt, 0, 1.55, 0);
+  const armL = new THREE.Group(), armR = new THREE.Group(); armL.position.set(-.52, 2.05, 0); armR.position.set(.52, 2.05, 0); g.add(armL, armR);
+  for (const A of [armL, armR]) { const m = new THREE.Mesh(new THREE.BoxGeometry(.24, .9, .24), shirt); m.position.y = -.42; m.castShadow = true; A.add(m); }
+  part(new THREE.BoxGeometry(.62, .62, .62), skin, 0, 2.45, 0);
+  part(new THREE.BoxGeometry(.66, .2, .66), M(HAIRS[(h >>> 8) % HAIRS.length]), 0, 2.8, 0);
+  for (const ex of [-.14, .14]) part(new THREE.BoxGeometry(.08, .1, .02), M(0x111111), ex, 2.5, -.32);   // eyes face -z
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.55, .75, 24), new THREE.MeshBasicMaterial({ color: info.color || '#888', side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = .03; g.add(ring);     // a colored ring at their feet
+  const scale = adult ? 2.3 : 1.95; g.scale.setScalar(scale);
+  scene.add(g);
+  const el = document.createElement('div'); el.className = 'who';
+  const nm = document.createElement('div'), cap = document.createElement('div'); nm.className = 'nm'; cap.className = 'cap';
+  el.appendChild(nm); el.appendChild(document.createElement('br')); el.appendChild(cap); stage.appendChild(el);
+  const p = { id: id, g: g, legL: legL, legR: legR, armL: armL, armR: armR, shirt: shirt, ring: ring, el: el, nm: nm, cap: cap,
+              head: 3.05 * scale, path: [], speed: WALK, timer: rnd(2, 6), phase: Math.random() * 6, room: null, spot: null, info: info };
+  people.set(id, p); return p;
+}
+function removePerson(p) { scene.remove(p.g); p.el.remove(); people.delete(p.id); }
+
+function spotIn(r, me) {   // a free standing place in a room, clear of furniture strips and of other people's spots
+  const pad = 2.2, top = r.z + Math.min(r.d * .4, 7), bot = r.z + r.d - Math.min(3.6, r.d * .3);
+  const zA = Math.min(top, (r.z + r.z + r.d) / 2), zB = Math.max(bot, zA + .1);
+  let best = null, bestD = -1;
+  for (let i = 0; i < 24; i++) {
+    const s = { x: rnd(r.x + pad, r.x + r.w - pad), z: rnd(zA, zB) };
+    let dmin = 99;
+    for (const q of people.values()) if (q !== me && q.spot && q.room === r.name) dmin = Math.min(dmin, Math.hypot(q.spot.x - s.x, q.spot.z - s.z));
+    if (dmin >= 5) return s;
+    if (dmin > bestD) { bestD = dmin; best = s; }
+  }
+  return best;
+}
+function roomAt(x, z) {
+  const inR = H.rooms.filter(function (r) { return x >= r.x && x <= r.x + r.w && z >= r.z && z <= r.z + r.d; });
+  return inR.filter(function (r) { return !isOutdoor(r); })[0] || inR[0] || null;
+}
+function inside(d, r) {   // a point just inside room r next to door d
+  const k = 1.8;
+  if (onLine(d.z, r.z)) return { x: d.x, z: r.z + k };
+  if (onLine(d.z, r.z + r.d)) return { x: d.x, z: r.z + r.d - k };
+  if (onLine(d.x, r.x)) return { x: r.x + k, z: d.z };
+  return { x: r.x + r.w - k, z: d.z };
+}
+function routeTo(p, r, spot) {   // through the doors (fewest doors), else straight
+  const pos = p.g.position, from = roomAt(pos.x, pos.z) || H.rooms.filter(function (q) { return q.name === p.room; })[0];
+  const pts = [];
+  if (from && from !== r && H.links.length) {
+    const prev = new Map([[from, null]]), queue = [from];
+    while (queue.length) {
+      const cur = queue.shift(); if (cur === r) break;
+      for (const L of H.links) if (L.rooms.indexOf(cur) >= 0) for (const nx of L.rooms) if (!prev.has(nx)) { prev.set(nx, { room: cur, d: L.d }); queue.push(nx); }
+    }
+    if (prev.has(r)) {
+      const hops = []; let c = r;
+      while (prev.get(c)) { const e = prev.get(c); hops.unshift({ a: e.room, b: c, d: e.d }); c = e.room; }
+      for (const hp of hops) { pts.push(inside(hp.d, hp.a), { x: hp.d.x, z: hp.d.z }, inside(hp.d, hp.b)); }
+    }
+  }
+  pts.push(spot); p.path = pts; p.speed = WALK;
+}
+function setLabel(p, info) {
+  p.nm.textContent = (info.emoji ? info.emoji + ' ' : '') + (info.name || info.id);
+  p.nm.style.borderColor = info.color || '#888';
+  p.cap.textContent = (info.current && info.current.chore) || '';
+}
+let lastSource = 'none', lastPeople = [];
+function renderMap(state) {
+  if (!state || !state.people) return;
+  lastPeople = state.people;
+  if (!built) return;
+  const seen = {};
+  let kidIdx = 0, parIdx = 0;
+  for (const info of state.people) {
+    const isKid = info.role !== 'parent';
+    const r = roomFor(info, isKid ? kidIdx : -1, isKid ? -1 : parIdx);
+    if (isKid) kidIdx++; else parIdx++;
+    seen[info.id] = true;
+    let p = people.get(info.id);
+    if (!p) {
+      p = makePerson(info); p.room = r.name; p.spot = spotIn(r, p);
+      p.g.position.set(p.spot.x, 0, p.spot.z); p.g.rotation.y = Math.PI;   // first sight: already there, facing us
+    } else if (p.room !== r.name) {
+      p.room = r.name; p.spot = spotIn(r, p); routeTo(p, r, p.spot);
+    }
+    if (info.color && p.info.color !== info.color) { p.shirt.color.set(info.color); p.ring.material.color.set(info.color); }
+    p.info = info; setLabel(p, info);
+  }
+  for (const p of Array.from(people.values())) if (!seen[p.id]) removePerson(p);
+}
+window.renderMap = renderMap;
+window.__mapDebug = function () {
+  return { built: built, source: lastSource, rooms: H ? H.rooms.map(function (r) { return r.name; }) : [],
+    people: Array.from(people.values()).map(function (p) {
+      return { id: p.id, name: p.info.name, room: p.room, caption: p.cap.textContent, walking: p.path.length > 0,
+               x: +p.g.position.x.toFixed(2), z: +p.g.position.z.toFixed(2), inRoom: (roomAt(p.g.position.x, p.g.position.z) || {}).name || '' };
+    }) };
+};
+
+function step(p, dt, t) {
+  const pos = p.g.position;
+  let moving = false;
+  if (p.path.length) {
+    const w = p.path[0], dx = w.x - pos.x, dz = w.z - pos.z, d = Math.hypot(dx, dz), sp = p.speed * dt;
+    if (d <= sp) { pos.x = w.x; pos.z = w.z; p.path.shift(); }
+    else { pos.x += dx / d * sp; pos.z += dz / d * sp; moving = true;
+      const want = Math.atan2(-dx, -dz); let diff = want - p.g.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); p.g.rotation.y += diff * Math.min(1, dt * 10); }
+    if (!p.path.length) { p.timer = rnd(4, 9); }
+  } else {
+    let diff = Math.PI - p.g.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); p.g.rotation.y += diff * Math.min(1, dt * 3);   // turn to face the room
+    if ((p.timer -= dt) <= 0) {   // idle wander: a short stroll inside the same room
+      const r = H.rooms.filter(function (q) { return q.name === p.room; })[0];
+      if (r) { const s = spotIn(r, p), k = Math.min(1, 3.5 / Math.max(.1, Math.hypot(s.x - p.spot.x, s.z - p.spot.z)));
+        const n = { x: p.spot.x + (s.x - p.spot.x) * k, z: p.spot.z + (s.z - p.spot.z) * k };
+        p.path = [n]; p.spot = n; p.speed = STROLL; }
+      p.timer = rnd(5, 10);
+    }
+  }
+  const f = p.speed === WALK ? 9 : 6, sw = moving ? Math.sin(t * f + p.phase) * .6 : 0;
+  p.legL.rotation.x = sw; p.legR.rotation.x = -sw; p.armL.rotation.x = -sw; p.armR.rotation.x = sw;
+  pos.y = moving ? Math.abs(Math.sin(t * f + p.phase)) * .3 : 0;   // the little bob
+  if (!moving) p.armR.rotation.x = Math.sin(t * 2 + p.phase) * .08;
+}
+
+const v = new THREE.Vector3(), clock = new THREE.Clock(); let T = 0;
+function placeLabels() {
+  const W = innerWidth, Hh = innerHeight, boxes = [];
+  for (const p of people.values()) {
+    v.set(p.g.position.x, p.g.position.y + p.head, p.g.position.z).project(camera);
+    boxes.push({ p: p, x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * Hh, w: p.el.offsetWidth || 100, h: p.el.offsetHeight || 40 });
+  }
+  boxes.sort(function (a, b) { return b.y - a.y; });   // nearest first keeps its place; others step up out of the way
+  for (let i = 0; i < boxes.length; i++) for (let pass = 0; pass < 4; pass++) {
+    let bumped = false;
+    for (let j = 0; j < i; j++) {
+      const a = boxes[i], b = boxes[j];
+      if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 && a.y > b.y - b.h && a.y - a.h < b.y) { a.y = b.y - b.h - 2; bumped = true; }
+    }
+    if (!bumped) break;
+  }
+  for (const b of boxes) { b.p.el.style.left = b.x.toFixed(1) + 'px'; b.p.el.style.top = Math.max(b.h, b.y).toFixed(1) + 'px'; }
+}
+function frame() {
+  let left = Math.min(1, clock.getDelta());   // a slow frame catches up in small steps, so walking keeps real time
+  while (left > 0) { const dt = Math.min(.05, left); left -= dt; T += dt; if (built) for (const p of people.values()) step(p, dt, T); }
+  renderer.render(scene, camera);
+  placeLabels();
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- data: poll the hub every 5 s; the last state seen when offline ---------------- */
+const hhmm = function (d) { return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+let busy = false;
+function poll() {
+  if (busy) return; busy = true;
+  let p;
+  try { p = window.FH.state(); } catch (e) { p = Promise.reject(e); }
+  p.then(function (s) {
+    if (s && s.ok && s.people) { lastSource = 'live'; renderMap(s); setTag('Live · ' + hhmm(new Date())); }
+    else offline(s && s.error ? s.error : 'hub said no');
+  }, function (e) { offline(e && e.message); }).then(function () { busy = false; }, function () { busy = false; });
+}
+function offline(why) {
+  const s = window.FH.last();
+  if (s && s.people) { lastSource = 'offline'; renderMap(s); setTag('Offline · showing the last update' + (s.day ? ' (' + s.day + ')' : '')); }
+  else setTag(window.FH.url() ? '⚠ Can\'t reach the Family Hub; retrying' : 'No hub link yet: open map.html?hub=<link>');
+}
+function demoState(tick) {   // made-up family for ?demo=1 (no hub needed)
+  const chores = [['Make my bed', 'Bedroom'], ['Brush teeth', 'Bathroom'], ['Feed the dog', 'Kitchen'], ['Sweep', 'Garage'], ['Fold towels', 'Laundry']];
+  const sts = ['Riding my bike', 'YouTube', 'Reading', 'Eating'];
+  const ppl = [['Parent One', 'parent', '#c0392b'], ['Parent Two', 'parent', '#2c3e9b'], ['Kid A', 'kid', '#27ae60'], ['Kid B', 'kid', '#8e44ad'],
+               ['Kid C', 'kid', '#e67e22'], ['Kid D', 'kid', '#16a085'], ['Kid E', 'kid', '#d35400']];
+  return { ok: true, day: 'demo', people: ppl.map(function (x, i) {
+    const k = (tick + i) % 8, cur = x[1] === 'parent' ? { chore: '', room: '', kind: 'free' } :
+      k < 5 ? { chore: chores[k][0], room: chores[k][1], kind: 'chore' } : k < 7 ? { chore: sts[(i + k) % 4], room: '', kind: 'status' } : { chore: 'Chores done', room: '', kind: 'free' };
+    return { id: 'p-' + x[0].toLowerCase(), name: x[0], role: x[1], color: x[2], emoji: '', current: cur };
+  }) };
+}
+
+setInterval(function () { clockEl.textContent = new Date().toLocaleDateString([], { weekday: 'long' }) + ' · ' + hhmm(new Date()); }, 1000);
+clockEl.textContent = hhmm(new Date());
+requestAnimationFrame(frame);
+loadHouse().then(function (h) {
+  buildHouse(h);
+  if (Q.has('demo')) {
+    let tick = 0; lastSource = 'demo'; setTag('DEMO · made-up names');
+    renderMap(demoState(0)); setInterval(function () { renderMap(demoState(++tick)); }, 8000);
+    return;
+  }
+  const last = window.FH.last(); if (last && last.people) { lastSource = 'offline'; renderMap(last); }
+  poll(); setInterval(poll, 5000);
+});
+</script>
+</body>
+</html>

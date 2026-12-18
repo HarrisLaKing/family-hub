@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family Hub — Parents</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; overflow-x: hidden; }
+  body { font: 16px/1.4 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #f4f1ea; color: #222; }
+  header { background: #2d4a3e; color: #fff; padding: 12px 16px; position: sticky; top: 0; z-index: 5; }
+  header .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; max-width: 900px; margin: 0 auto; }
+  header h1 { font-size: 22px; margin: 0; }
+  header .who { font-size: 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  nav { max-width: 900px; margin: 8px auto 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  nav a { color: #fff; text-decoration: none; background: rgba(255,255,255,.15); padding: 6px 12px; border-radius: 16px; font-size: 16px; }
+  main { max-width: 900px; margin: 0 auto; padding: 12px; }
+  section { background: #fff; border-radius: 12px; padding: 14px; margin: 0 0 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  h2 { font-size: 22px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  h3 { font-size: 16px; margin: 14px 0 6px; color: #555; }
+  .badge { background: #c0392b; color: #fff; border-radius: 12px; padding: 1px 9px; font-size: 16px; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 10px 14px; cursor: pointer; background: #e3e0d8; color: #222; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.ok { background: #2e7d32; color: #fff; }
+  button.no { background: #fff; color: #8a3324; border: 2px solid #c9a39a; }
+  button.big { padding: 14px 18px; font-size: 18px; min-height: 52px; }
+  button.small { padding: 6px 10px; font-size: 16px; }
+  button.link { background: transparent; color: inherit; text-decoration: underline; padding: 4px; }
+  input, select, textarea { font: inherit; padding: 9px; border: 1px solid #bbb; border-radius: 8px; width: 100%; max-width: 100%; background: #fff; }
+  label { display: block; margin: 0 0 10px; font-size: 16px; color: #444; }
+  label > input, label > select, label > textarea { margin-top: 4px; }
+  .msg { padding: 10px 12px; border-radius: 8px; margin: 0 0 12px; }
+  .msg.err { background: #fde8e4; color: #8a2b17; }
+  .msg.info { background: #e8f1fb; color: #1d4f80; }
+  .msg.warn { background: #fff4d6; color: #6b4e00; }
+  .hidden { display: none !important; }
+  .item { border: 1px solid #e4e0d6; border-radius: 10px; padding: 10px; margin: 0 0 10px; }
+  .item .top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; }
+  .item .name { font-weight: 700; }
+  .item .chore { font-size: 18px; }
+  .item .meta { color: #555; font-size: 16px; }
+  .item .btns { display: flex; gap: 8px; margin-top: 8px; }
+  .item .btns button { flex: 1 1 0; }
+  .coins { font-weight: 700; color: #8a6d00; white-space: nowrap; }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: middle; background: #999; }
+  .kids { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .bar { height: 10px; background: #eee; border-radius: 5px; overflow: hidden; margin: 6px 0; }
+  .bar > div { height: 100%; background: #2e7d32; }
+  .crow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 0; border-bottom: 1px solid #eee; }
+  .crow.off { opacity: .5; }
+  .crow .txt { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+  .crow .acts { display: flex; gap: 6px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  .help { background: #f7f5ef; border-left: 4px solid #2d4a3e; }
+  .muted { color: #555; }
+  #signin { max-width: 420px; margin: 20px auto; }
+  @media (min-width: 800px) { .grid2.wide { grid-template-columns: repeat(4, 1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <h1>Family Hub — Parents</h1>
+    <div class="who hidden" id="whoBox"><span id="whoName"></span><button class="small" id="refreshBtn" type="button">Refresh</button><button class="small" id="signOutBtn" type="button">Sign out</button></div>
+  </div>
+  <nav id="nav" class="hidden">
+    <a href="#waiting">Waiting</a><a href="#today">Today</a><a href="#chores">Chores</a><a href="#settings">Settings</a>
+  </nav>
+</header>
+<main>
+  <div id="offline" class="msg warn hidden"></div>
+  <div id="flash" class="msg hidden"></div>
+
+  <section id="signin">
+    <h2>Sign in</h2>
+    <div id="signinMsg" class="msg err hidden"></div>
+    <label>Which parent?
+      <select id="parentPick"></select>
+    </label>
+    <label>PIN
+      <input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
+    </label>
+    <button class="ok big act" id="signInBtn" type="button" style="width:100%">Sign in</button>
+    <p class="muted" style="font-size:16px">Your PIN stays in this browser tab only and is gone when you close it.</p>
+  </section>
+
+  <div id="app" class="hidden">
+    <section id="waiting">
+      <h2>Waiting for you <span class="badge hidden" id="waitBadge"></span></h2>
+      <div id="waitList"></div>
+      <button class="ok big act hidden" id="approveAllBtn" type="button" style="width:100%">Approve all</button>
+    </section>
+
+    <section id="today">
+      <h2>Today</h2>
+      <div class="kids" id="kidsList"></div>
+    </section>
+
+    <section id="chores">
+      <h2>Chores</h2>
+      <button class="ok act" id="newChoreBtn" type="button">+ Add a chore</button>
+      <form id="choreForm" class="item hidden" style="margin-top:10px" onsubmit="return false">
+        <h3 id="choreFormTitle" style="margin-top:0">Add a chore</h3>
+        <input type="hidden" id="cfId">
+        <label>Who
+          <select id="cfWho"></select>
+        </label>
+        <label>Chore
+          <input id="cfChore" maxlength="60" placeholder="e.g. Feed the fish">
+        </label>
+        <label>Room
+          <input id="cfRoom" maxlength="30" list="rooms" placeholder="Pick or type a room">
+        </label>
+        <datalist id="rooms"><option value="Bedroom"><option value="Bathroom"><option value="Kitchen"><option value="Living room"><option value="Laundry"><option value="Outside"><option value="Garage"></datalist>
+        <div class="grid2">
+          <label>Coins
+            <input id="cfCoins" type="number" min="0" max="1000" step="1" inputmode="numeric">
+          </label>
+          <label>Order (small = first)
+            <input id="cfOrder" type="number" min="0" max="999" step="1" inputmode="numeric">
+          </label>
+        </div>
+        <label>Optional?
+          <select id="cfOptional"><option value="no">No — required</option><option value="yes">Yes — opens after required ones</option></select>
+        </label>
+        <label>On?
+          <select id="cfActive"><option value="yes">On</option><option value="no">Off</option></select>
+        </label>
+        <div id="cfMsg" class="msg err hidden"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="ok act" id="cfSave" type="button">Save chore</button>
+          <button id="cfCancel" type="button">Cancel</button>
+        </div>
+      </form>
+      <div id="choreList"></div>
+    </section>
+
+    <section id="settings">
+      <h2>Settings</h2>
+      <div class="grid2 wide">
+        <label>Optional chores open at (% of required done)
+          <input id="sOptionalAt" type="number" min="0" max="100" step="1" inputmode="numeric">
+        </label>
+        <label>Coins per finished lesson / level
+          <input id="sLearnCoins" type="number" min="0" max="1000" step="1" inputmode="numeric">
+        </label>
+        <label>Coins for a new chore (default)
+          <input id="sChoreCoins" type="number" min="0" max="1000" step="1" inputmode="numeric" placeholder="5 if not set">
+        </label>
+        <label>Most lessons paid per day
+          <input id="sMaxLearn" type="number" min="0" max="1000" step="1" inputmode="numeric" placeholder="20 if not set">
+        </label>
+      </div>
+      <label>“What I’m doing” choices (one per line)
+        <textarea id="sStatuses" rows="6"></textarea>
+      </label>
+      <div id="sMsg" class="msg hidden"></div>
+      <button class="ok act" id="sSave" type="button">Save settings</button>
+    </section>
+
+    <section class="help">
+      <h2>Adding people</h2>
+      <p style="margin:0">Add each person on the <b>People</b> tab of the Sheet (Name, Role kid/parent, PIN for parents, Color). They show up here on the next refresh.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+/* FH-HUB START — Family Hub client, v1. Canonical copy: kids-learning/family-hub/site/hub.js.
+   Apps on harrislaking.github.io share one origin, so they share localStorage: the person picked on the
+   kids' page, the hub link and the send queue are the same in every app. Copy this block whole. */
+(function (root) {
+  var BUILT_IN = '';   // the Sheet's /exec link; set once King deploys (FH contract, CONTRACT.md)
+  var K = {url: 'fh.url', person: 'fh.person', queue: 'fh.queue', last: 'fh.last'};
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+  function q() { try { return JSON.parse(ls(K.queue) || '[]'); } catch (e) { return []; } }
+  (function () { var m = /[?&]hub=([^&]+)/.exec(root.location ? root.location.search : ''); if (m) ls(K.url, decodeURIComponent(m[1])); })();
+  var FH = {
+    url: function () { return ls(K.url) || BUILT_IN; },
+    person: function () { try { return JSON.parse(ls(K.person) || 'null'); } catch (e) { return null; } },   // {id, name}
+    setPerson: function (p) { ls(K.person, p ? JSON.stringify({id: p.id, name: p.name}) : null); },
+    last: function () { try { return JSON.parse(ls(K.last) || 'null'); } catch (e) { return null; } },   // last state seen (offline)
+    state: function () {
+      var u = FH.url(); if (!u) return Promise.reject(new Error('no hub link'));
+      return fetch(u + (u.indexOf('?') < 0 ? '?' : '&') + 'fh=state', {redirect: 'follow'}).then(function (r) { return r.json(); })
+        .then(function (s) { if (s && s.ok) ls(K.last, JSON.stringify(s)); return s; });
+    },
+    // Send now; resolves with the new state (or {ok:false,error}). Use for things a person waits on.
+    post: function (x) {
+      var u = FH.url(); if (!u) return Promise.reject(new Error('no hub link'));
+      x.fh = x.fh || x.action;
+      return fetch(u, {method: 'POST', redirect: 'follow', body: JSON.stringify(x)}).then(function (r) { return r.json(); })
+        .then(function (s) { if (s && s.ok && s.people) ls(K.last, JSON.stringify(s)); return s; });
+    },
+    // Queue a learning event and try to send. Survives offline; sent later from any app.
+    earn: function (app, ref) {
+      var p = FH.person(); if (!p) return false;
+      var list = q(); list.push({fh: 'learn', person: p.id, app: app, ref: String(ref).slice(0, 80), at: new Date().toISOString()});
+      ls(K.queue, JSON.stringify(list.slice(-100))); FH.flush(); return true;
+    },
+    flush: function () {
+      var list = q(); if (!list.length || !FH.url() || (root.navigator && root.navigator.onLine === false)) return Promise.resolve();
+      var x = list[0];
+      return FH.post(x).then(function (s) {
+        var rest = q().filter(function (y) { return !(y.at === x.at && y.ref === x.ref); }); ls(K.queue, JSON.stringify(rest));
+        if (rest.length) return FH.flush();
+      }, function () {});
+    },
+    coins: function () { var s = FH.last(), p = FH.person(); if (!s || !p) return null;
+      var me = (s.people || []).filter(function (o) { return o.id === p.id; })[0]; return me ? me.coins : null; },
+    // Spend: needs the network (the Sheet holds the balance). Resolves {ok, coins} or {ok:false, error}.
+    spend: function (app, coins, item) {
+      var p = FH.person(); if (!p) return Promise.resolve({ok: false, error: 'pick who you are on the Family Hub page'});
+      return FH.post({fh: 'spend', person: p.id, app: app, coins: coins, item: item}).then(function (s) {
+        var me = s.people ? s.people.filter(function (o) { return o.id === p.id; })[0] : null;
+        return {ok: !!s.ok, error: s.error, coins: me ? me.coins : null};
+      }, function () { return {ok: false, error: 'no connection'}; });
+    }
+  };
+  root.FH = FH;
+  if (root.addEventListener) root.addEventListener('online', function () { FH.flush(); });
+})(typeof window !== 'undefined' ? window : this);
+/* FH-HUB END */
+</script>
+<script>
+(function () {
+  var SKEY = 'fh.parentSession';   // sessionStorage only: {name, pin}
+  var state = null, me = null, offline = false, postSeq = 0, lastPostAt = 0, settingsDirty = false, settingsFilled = false;
+
+  function $(id) { return document.getElementById(id); }
+  function show(el, on) { if (on) el.classList.remove('hidden'); else el.classList.add('hidden'); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = String(text); return e; }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function ss(v) { try { if (v === undefined) return JSON.parse(sessionStorage.getItem(SKEY) || 'null'); if (v === null) sessionStorage.removeItem(SKEY); else sessionStorage.setItem(SKEY, JSON.stringify(v)); } catch (e) { return null; } }
+  function msg(box, text, kind) { box.textContent = text || ''; box.className = 'msg ' + (kind || 'err') + (text ? '' : ' hidden'); }
+  var flashTimer = null;
+  function flash(text, kind) { msg($('flash'), text, kind || 'info'); clearTimeout(flashTimer); if (text) flashTimer = setTimeout(function () { msg($('flash'), ''); }, 4000); }
+  function ago(iso) {
+    var t = new Date(iso).getTime(); if (!isFinite(t)) return '';
+    var s = Math.max(0, Math.round((Date.now() - t) / 1000));
+    if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago';
+    if (s < 86400) return Math.floor(s / 3600) + ' h ago'; return Math.floor(s / 86400) + ' days ago';
+  }
+  function kids() { return state ? (state.people || []).filter(function (p) { return p.role === 'kid'; }) : []; }
+  function parents() { return state ? (state.people || []).filter(function (p) { return p.role === 'parent'; }) : []; }
+
+  // ---------- network ----------
+  function setOffline(on, why) {
+    offline = on;
+    var box = $('offline');
+    if (on) {
+      var last = FH.last();
+      box.textContent = (why || 'No connection.') + (last ? ' Showing the last state seen (' + (last.day || '') + '). Buttons are off until it comes back.' : '');
+    }
+    show(box, on);
+    setButtons();
+  }
+  function setButtons() {
+    var list = document.querySelectorAll('button.act');
+    for (var i = 0; i < list.length; i++) list[i].disabled = offline;
+  }
+  function useState(s) {
+    if (!s || !s.ok || !s.people) return;
+    state = s; render();
+  }
+  function load() {
+    if (!FH.url()) { setOffline(true, 'No hub link. Open this page once with ?hub=<the Sheet link> at the end.'); return Promise.resolve(); }
+    var started = Date.now();
+    return FH.state().then(function (s) {
+      if (started < lastPostAt) return;          // a newer POST already rendered
+      if (s && s.ok) { if (offline) setOffline(false); useState(s); }
+      else setOffline(true, 'The Sheet said: ' + ((s && s.error) || 'unknown error') + '.');
+    }, function () {
+      setOffline(true, 'No connection.');
+      if (!state) { var last = FH.last(); if (last) useState(last); }
+    });
+  }
+  // Send a parent action. Resolves with the new state or null.
+  function send(x) {
+    if (!me) return Promise.resolve(null);
+    x.parent = me.name; x.pin = me.pin;
+    lastPostAt = Date.now();
+    return FH.post(x).then(function (s) {
+      lastPostAt = Date.now();
+      if (s && s.ok) { if (offline) setOffline(false); useState(s); return s; }
+      var err = (s && s.error) || 'something went wrong';
+      if (err === 'wrong parent PIN') { signOut('Your PIN did not work any more. Please sign in again.'); return null; }
+      flash('The Sheet said: ' + err, 'err'); return null;
+    }, function () { setOffline(true, 'No connection — nothing was saved.'); return null; });
+  }
+
+  // ---------- sign in ----------
+  function fillParents() {
+    var pick = $('parentPick'), cur = pick.value; clear(pick);
+    var list = parents();
+    if (!list.length) { var o = el('option', '', state ? 'No parents on the People tab yet' : 'Loading…'); o.value = ''; pick.appendChild(o); return; }
+    list.forEach(function (p) { var o = el('option', '', p.name); o.value = p.name; pick.appendChild(o); });
+    if (cur) pick.value = cur;
+  }
+  function signIn() {
+    var name = $('parentPick').value, pin = $('pinIn').value.replace(/\s/g, '');
+    if (!name) { msg($('signinMsg'), 'Pick which parent you are.'); return; }
+    if (!/^\d{4,8}$/.test(pin)) { msg($('signinMsg'), 'The PIN is 4 to 8 numbers.'); return; }
+    var b = $('signInBtn'); b.disabled = true; msg($('signinMsg'), '');
+    FH.post({fh: 'check', parent: name, pin: pin}).then(function (s) {
+      b.disabled = offline;
+      if (s && s.ok && s.parentOk) {
+        me = {name: name, pin: pin}; ss(me); $('pinIn').value = '';
+        useState(s); enter();
+      } else if (s && s.error === 'wrong parent PIN') {
+        msg($('signinMsg'), 'That PIN is not right for ' + name + '. Try again.');
+        $('pinIn').value = ''; $('pinIn').focus();
+      } else msg($('signinMsg'), 'The Sheet said: ' + ((s && s.error) || 'unknown error'));
+    }, function () { b.disabled = offline; msg($('signinMsg'), 'No connection. Check the Wi-Fi and try again.'); });
+  }
+  function enter() {
+    show($('signin'), false); show($('app'), true); show($('whoBox'), true); show($('nav'), true);
+    $('whoName').textContent = me.name;
+    render();
+  }
+  function signOut(why) {
+    me = null; ss(null); settingsFilled = false; settingsDirty = false;
+    show($('app'), false); show($('whoBox'), false); show($('nav'), false); show($('signin'), true);
+    msg($('signinMsg'), why || '', why ? 'err' : 'info');
+    fillParents(); setTitle();
+  }
+
+  // ---------- render ----------
+  function setTitle() {
+    var n = state && me ? (state.pending || []).length : 0;
+    document.title = (n ? '(' + n + ') ' : '') + 'Family Hub — Parents';
+  }
+  function render() {
+    fillParents(); setTitle();
+    if (!me || !state) return;
+    renderWaiting(); renderToday(); renderChores(); fillWho(); fillSettings(false);
+    setButtons();
+  }
+  function renderWaiting() {
+    var list = $('waitList'), p = (state.pending || []).slice();
+    p.sort(function (a, b) { return String(a.when) < String(b.when) ? -1 : 1; });
+    clear(list);
+    var badge = $('waitBadge'); badge.textContent = p.length; show(badge, p.length > 0);
+    show($('approveAllBtn'), p.length > 1);
+    if (!p.length) { list.appendChild(el('p', 'muted', 'Nothing waiting. 🎉')); return; }
+    var colors = {}; (state.people || []).forEach(function (x) { colors[x.id] = x.color; });
+    p.forEach(function (x) {
+      var it = el('div', 'item'); it.setAttribute('data-pending', x.id);
+      var top = el('div', 'top');
+      var who = el('span', 'name'); var d = el('span', 'dot'); if (colors[x.person]) d.style.background = colors[x.person];
+      who.appendChild(d); who.appendChild(document.createTextNode(x.name));
+      top.appendChild(who); top.appendChild(el('span', 'coins', '+' + x.coins + ' coins'));
+      it.appendChild(top);
+      it.appendChild(el('div', 'chore', x.chore));
+      it.appendChild(el('div', 'meta', ago(x.when)));
+      var btns = el('div', 'btns');
+      var ok = el('button', 'ok big act', 'Approve'); ok.type = 'button'; ok.setAttribute('data-approve', x.id);
+      var no = el('button', 'no big act', 'Not yet'); no.type = 'button'; no.setAttribute('data-reject', x.id);
+      ok.onclick = function () { judge('approve', [x.id], it); };
+      no.onclick = function () { judge('reject', [x.id], it); };
+      btns.appendChild(ok); btns.appendChild(no); it.appendChild(btns);
+      list.appendChild(it);
+    });
+  }
+  function judge(kind, ids, it) {
+    var bs = it ? it.querySelectorAll('button') : [];
+    for (var i = 0; i < bs.length; i++) bs[i].disabled = true;
+    send({fh: kind, ids: ids}).then(function (s) {
+      if (s) flash(kind === 'approve' ? (ids.length > 1 ? 'Approved ' + ids.length + ' chores.' : 'Approved — coins added.') : 'Sent back: not yet.', 'info');
+      else for (var i = 0; i < bs.length; i++) bs[i].disabled = offline;
+    });
+  }
+  function renderToday() {
+    var box = $('kidsList'); clear(box);
+    var k = kids();
+    if (!k.length) { box.appendChild(el('p', 'muted', 'No kids on the People tab yet.')); return; }
+    k.forEach(function (p) {
+      var it = el('div', 'item'); it.setAttribute('data-kid', p.name);
+      var top = el('div', 'top');
+      var who = el('span', 'name'); var d = el('span', 'dot'); if (p.color) d.style.background = p.color;
+      who.appendChild(d); who.appendChild(document.createTextNode((p.emoji ? p.emoji + ' ' : '') + p.name));
+      var c = el('span', 'coins', p.coins + ' coins'); c.setAttribute('data-coins', p.name);
+      top.appendChild(who); top.appendChild(c); it.appendChild(top);
+      var r = p.required || {done: 0, total: 0};
+      var pct = r.total ? Math.round(100 * r.done / r.total) : 100;
+      var bar = el('div', 'bar'); var fill = el('div'); fill.style.width = pct + '%'; bar.appendChild(fill); it.appendChild(bar);
+      it.appendChild(el('div', 'meta', 'Required: ' + r.done + ' of ' + r.total + ' done'));
+      var cur = p.current || {};
+      var now = cur.kind === 'chore' ? 'Now: ' + cur.chore + (cur.room ? ' (' + cur.room + ')' : '') :
+        cur.kind === 'status' ? 'Doing: ' + cur.chore : (cur.chore || 'Nothing on the list');
+      it.appendChild(el('div', 'chore', now));
+      var waiting = (p.chores || []).filter(function (x) { return x.state === 'waiting'; }).length;
+      it.appendChild(el('div', 'meta', (p.optionalOpen ? 'Optional chores: open' : 'Optional chores: not open yet') + (waiting ? ' · ' + waiting + ' waiting for you' : '')));
+      box.appendChild(it);
+    });
+  }
+  function choreById(id) { return (state.chores || []).filter(function (c) { return c.id === id; })[0]; }
+  function renderChores() {
+    var box = $('choreList'); clear(box);
+    var all = state.chores || [], groups = {}, order = ['all'];
+    kids().forEach(function (k) { order.push(k.name); });
+    all.forEach(function (c) {
+      var key = String(c.who || 'all'); if (key.toLowerCase() === 'all') key = 'all';
+      var hit = order.filter(function (o) { return o.toLowerCase() === key.toLowerCase(); })[0];
+      if (!hit) { order.push(key); hit = key; }
+      (groups[hit] = groups[hit] || []).push(c);
+    });
+    if (!all.length) { box.appendChild(el('p', 'muted', 'No chores yet. Add one above.')); return; }
+    order.forEach(function (g) {
+      var list = groups[g]; if (!list) return;
+      box.appendChild(el('h3', '', g === 'all' ? 'Every kid' : g));
+      list.forEach(function (c) {
+        var row = el('div', 'crow' + (c.active ? '' : ' off')); row.setAttribute('data-chore', c.id);
+        var t = el('div', 'txt');
+        t.appendChild(el('div', '', c.chore + (c.active ? '' : ' (off)')));
+        t.appendChild(el('div', 'meta', [c.room || 'No room', c.coins + ' coins', c.optional ? 'optional' : 'required', 'order ' + c.order].join(' · ')));
+        row.appendChild(t);
+        var acts = el('div', 'acts');
+        var ed = el('button', 'small act', 'Edit'); ed.type = 'button'; ed.setAttribute('data-edit', c.id);
+        ed.onclick = function () { openForm(choreById(c.id)); };
+        var tg = el('button', 'small act', c.active ? 'Turn off' : 'Turn on'); tg.type = 'button'; tg.setAttribute('data-toggle', c.id);
+        tg.onclick = function () {
+          var cur = choreById(c.id); if (!cur) return;
+          tg.disabled = true;
+          send({fh: 'chore', chore: {id: cur.id, who: cur.who, chore: cur.chore, room: cur.room, coins: cur.coins, optional: cur.optional, order: cur.order, active: !cur.active}})
+            .then(function (s) { if (s) flash(cur.chore + (cur.active ? ' is off.' : ' is on.'), 'info'); else tg.disabled = offline; });
+        };
+        acts.appendChild(ed); acts.appendChild(tg); row.appendChild(acts);
+        box.appendChild(row);
+      });
+    });
+  }
+  function fillWho() {
+    var w = $('cfWho'), cur = w.value; clear(w);
+    var o = el('option', '', 'Every kid (all)'); o.value = 'all'; w.appendChild(o);
+    kids().forEach(function (k) { var x = el('option', '', k.name); x.value = k.name; w.appendChild(x); });
+    if (cur) {
+      var hit = false; for (var i = 0; i < w.options.length; i++) if (w.options[i].value === cur) hit = true;
+      if (!hit) { var extra = el('option', '', cur); extra.value = cur; w.appendChild(extra); }
+      w.value = cur;
+    }
+  }
+  function openForm(c) {
+    fillWho();
+    $('choreFormTitle').textContent = c ? 'Edit: ' + c.chore : 'Add a chore';
+    $('cfId').value = c ? c.id : '';
+    var who = c ? (String(c.who).toLowerCase() === 'all' ? 'all' : c.who) : 'all';
+    var w = $('cfWho'), hit = false;
+    for (var i = 0; i < w.options.length; i++) if (w.options[i].value.toLowerCase() === who.toLowerCase()) { who = w.options[i].value; hit = true; }
+    if (!hit) { var x = el('option', '', who); x.value = who; w.appendChild(x); }
+    w.value = who;
+    $('cfChore').value = c ? c.chore : '';
+    $('cfRoom').value = c ? c.room : '';
+    $('cfCoins').value = c ? c.coins : '';
+    $('cfCoins').placeholder = 'default';
+    $('cfOrder').value = c ? c.order : '';
+    $('cfOrder').placeholder = '50';
+    $('cfOptional').value = c && c.optional ? 'yes' : 'no';
+    $('cfActive').value = c && !c.active ? 'no' : 'yes';
+    msg($('cfMsg'), '');
+    show($('choreForm'), true);
+    $('cfChore').focus();
+  }
+  function closeForm() { show($('choreForm'), false); }
+  function intOk(v, lo, hi) { return /^\d+$/.test(v) && +v >= lo && +v <= hi; }
+  function saveChore() {
+    var name = $('cfChore').value.trim(), coins = $('cfCoins').value.trim(), order = $('cfOrder').value.trim();
+    if (!name) { msg($('cfMsg'), 'Give the chore a name.'); return; }
+    if (coins !== '' && !intOk(coins, 0, 1000)) { msg($('cfMsg'), 'Coins must be a whole number from 0 to 1000.'); return; }
+    if (order !== '' && !intOk(order, 0, 999)) { msg($('cfMsg'), 'Order must be a whole number from 0 to 999.'); return; }
+    var c = {who: $('cfWho').value || 'all', chore: name, room: $('cfRoom').value.trim(),
+      optional: $('cfOptional').value === 'yes', active: $('cfActive').value === 'yes'};
+    if ($('cfId').value) c.id = $('cfId').value;
+    if (coins !== '') c.coins = +coins;
+    if (order !== '') c.order = +order;
+    var b = $('cfSave'); b.disabled = true;
+    send({fh: 'chore', chore: c}).then(function (s) {
+      b.disabled = offline;
+      if (s) { flash('Saved: ' + name, 'info'); closeForm(); }
+    });
+  }
+  function fillSettings(force) {
+    if (!state || !state.settings) return;
+    if (settingsFilled && settingsDirty && !force) return;
+    var s = state.settings;
+    $('sOptionalAt').value = s.optionalAt;
+    $('sLearnCoins').value = s.learnCoins;
+    if (force || !settingsFilled) { $('sChoreCoins').value = ''; $('sMaxLearn').value = ''; }
+    $('sStatuses').value = (s.statuses || []).join('\n');
+    settingsFilled = true; settingsDirty = false;
+  }
+  function saveSettings() {
+    var s = state.settings, box = $('sMsg'), out = [];
+    var oa = $('sOptionalAt').value.trim(), lc = $('sLearnCoins').value.trim(), cc = $('sChoreCoins').value.trim(), ml = $('sMaxLearn').value.trim();
+    if (!intOk(oa, 0, 100)) { msg(box, 'Optional chores %: a whole number from 0 to 100.'); return; }
+    if (!intOk(lc, 0, 1000)) { msg(box, 'Coins per lesson: a whole number from 0 to 1000.'); return; }
+    if (cc !== '' && !intOk(cc, 0, 1000)) { msg(box, 'Coins for a new chore: a whole number from 0 to 1000.'); return; }
+    if (ml !== '' && !intOk(ml, 0, 1000)) { msg(box, 'Most lessons per day: a whole number from 0 to 1000.'); return; }
+    var st = $('sStatuses').value.split(/\r?\n/).map(function (x) { return x.replace(/\|/g, ' ').trim(); }).filter(function (x) { return x; });
+    if (!st.length) { msg(box, 'Keep at least one “what I’m doing” choice.'); return; }
+    var joined = st.join('|');
+    if (joined.length > 300) { msg(box, 'The “what I’m doing” list is too long (300 letters in all). Shorten or remove some.'); return; }
+    if (String(oa) !== String(s.optionalAt)) out.push(['optionalAt', oa]);
+    if (String(lc) !== String(s.learnCoins)) out.push(['learnCoins', lc]);
+    if (cc !== '') out.push(['choreCoins', cc]);
+    if (ml !== '') out.push(['maxLearnPerDay', ml]);
+    if (joined !== (s.statuses || []).join('|')) out.push(['statuses', joined]);
+    if (!out.length) { msg(box, 'Nothing changed.', 'info'); return; }
+    var b = $('sSave'); b.disabled = true; msg(box, 'Saving…', 'info');
+    var i = 0;
+    (function next() {
+      if (i >= out.length) { b.disabled = offline; msg(box, 'Saved.', 'info'); fillSettings(true); return; }
+      var kv = out[i++];
+      send({fh: 'setting', key: kv[0], value: kv[1]}).then(function (r) {
+        if (r) next(); else { b.disabled = offline; msg(box, 'Not all settings were saved. Check and try again.'); }
+      });
+    })();
+  }
+
+  // ---------- wire up ----------
+  $('signInBtn').onclick = signIn;
+  $('pinIn').onkeydown = function (e) { if (e.keyCode === 13) signIn(); };
+  $('signOutBtn').onclick = function () { signOut(''); };
+  $('refreshBtn').onclick = function () { load(); };
+  $('approveAllBtn').onclick = function () {
+    var ids = (state.pending || []).map(function (x) { return x.id; });
+    if (ids.length) judge('approve', ids.slice(0, 50), $('waiting'));
+  };
+  $('newChoreBtn').onclick = function () { openForm(null); };
+  $('cfSave').onclick = saveChore;
+  $('cfCancel').onclick = closeForm;
+  $('sSave').onclick = saveSettings;
+  ['sOptionalAt', 'sLearnCoins', 'sChoreCoins', 'sMaxLearn', 'sStatuses'].forEach(function (id) {
+    $(id).oninput = function () { settingsDirty = true; };
+  });
+  window.addEventListener('online', function () { load(); });
+  window.addEventListener('offline', function () { setOffline(true, 'No connection.'); });
+
+  var last = FH.last(); if (last && last.ok) state = last;
+  me = ss();
+  if (me && me.name && me.pin) enter(); else { me = null; fillParents(); }
+  load();
+  setInterval(load, 10000);
+})();
+</script>
+</body>
+</html>

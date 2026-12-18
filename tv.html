@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family Hub — Living Room TV</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #10131c;
+    color: #f4f7ff;
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, -apple-system, sans-serif;
+    cursor: none;
+    user-select: none;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    width: 100vw;
+    height: 100vh;
+    padding: 20px 26px;
+    gap: 16px;
+    background: radial-gradient(circle at 20% 10%, #19223a 0%, #10131c 65%);
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    padding: 0 4px;
+  }
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    color: #ffe066;
+  }
+  .day-label {
+    font-size: 20px;
+    font-weight: 700;
+    color: #9cb4e0;
+  }
+  .status-pill {
+    font-size: 16px;
+    font-weight: 700;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(255, 193, 7, 0.16);
+    border: 1px solid rgba(255, 193, 7, 0.55);
+    color: #ffd966;
+    display: none;
+  }
+  .status-pill.visible {
+    display: inline-block;
+  }
+
+  .main {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    gap: 20px;
+  }
+
+  .panel {
+    background: rgba(16, 24, 44, 0.9);
+    border: 2px solid #263559;
+    border-radius: 18px;
+    padding: 18px 22px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  }
+
+  .panel-title {
+    margin: 0 0 14px 0;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    color: #cfe2ff;
+    text-transform: uppercase;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* Left two thirds: Chores race */
+  .race-panel {
+    flex: 2;
+    min-width: 0;
+  }
+  .lanes {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .lane {
+    flex: 1;
+    min-height: 0;
+    background: rgba(255, 255, 255, 0.04);
+    border: 2px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    padding: 12px 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+    position: relative;
+    transition: border-color 0.3s ease, background 0.3s ease;
+  }
+  .lane.lane-done {
+    background: rgba(46, 160, 67, 0.16);
+    border-color: #ffe066;
+    box-shadow: 0 0 22px rgba(255, 224, 102, 0.2);
+  }
+  .lane-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .lane-who {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .kid-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 2px solid rgba(255, 255, 255, 0.65);
+  }
+  .kid-name {
+    font-size: 28px;
+    font-weight: 800;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lane-stats {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-shrink: 0;
+  }
+  .chore-count {
+    font-size: 26px;
+    font-weight: 800;
+    color: #e2ecff;
+    font-variant-numeric: tabular-nums;
+  }
+  .done-badge {
+    font-size: 24px;
+    font-weight: 900;
+    padding: 4px 16px;
+    border-radius: 999px;
+    background: #ffe066;
+    color: #10131c;
+    letter-spacing: 0.5px;
+    box-shadow: 0 4px 14px rgba(255, 224, 102, 0.35);
+  }
+
+  .track-wrap {
+    position: relative;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    padding-right: 42px;
+  }
+  .track {
+    position: relative;
+    width: 100%;
+    height: 18px;
+    background: rgba(10, 14, 24, 0.85);
+    border: 2px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    overflow: visible;
+  }
+  .track-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.5s ease;
+    min-width: 0;
+  }
+  .runner {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 900;
+    color: #10131c;
+    border: 3px solid #ffffff;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    transition: left 0.5s ease;
+    z-index: 2;
+  }
+  .finish-flag {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 28px;
+    line-height: 1;
+  }
+
+  /* Right one third */
+  .right-col {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-height: 0;
+  }
+
+  /* Top right: Everyone now */
+  .now-panel {
+    flex: 1.35;
+    min-height: 0;
+  }
+  .now-list {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .now-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    min-height: 0;
+    flex: 1;
+  }
+  .now-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 110px;
+    max-width: 38%;
+  }
+  .person-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 2px solid rgba(255, 255, 255, 0.6);
+  }
+  .person-name {
+    font-size: 22px;
+    font-weight: 800;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .now-right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+    text-align: right;
+  }
+  .now-icon {
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+  .now-text {
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+  .now-chore {
+    font-size: 24px;
+    font-weight: 800;
+    color: #ffe066;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .now-chore.is-status {
+    color: #7ee8fa;
+  }
+  .now-chore.is-free {
+    color: #7ce89a;
+  }
+  .now-room {
+    font-size: 16px;
+    font-weight: 600;
+    color: #9cb4e0;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  @keyframes rowGlow {
+    0% {
+      background: rgba(255, 224, 102, 0.36);
+      border-color: #ffe066;
+      box-shadow: 0 0 22px rgba(255, 224, 102, 0.55);
+    }
+    100% {
+      background: rgba(255, 255, 255, 0.04);
+      border-color: rgba(255, 255, 255, 0.07);
+      box-shadow: none;
+    }
+  }
+  .row-glow {
+    animation: rowGlow 1s ease-out;
+  }
+
+  /* Bottom right: Optional chores */
+  .opt-panel {
+    flex: 1;
+    min-height: 0;
+  }
+  .opt-list {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: hidden;
+  }
+  .opt-group {
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 12px;
+    padding: 8px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  .opt-kid {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 18px;
+    font-weight: 800;
+    color: #cfe2ff;
+    margin-bottom: 6px;
+  }
+  .opt-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+  .opt-chip {
+    font-size: 18px;
+    font-weight: 700;
+    color: #ffffff;
+    background: rgba(38, 53, 89, 0.85);
+    border: 1px solid #3c5388;
+    border-radius: 8px;
+    padding: 3px 10px;
+    white-space: nowrap;
+  }
+  .opt-coins {
+    color: #ffe066;
+    font-weight: 800;
+    margin-left: 4px;
+  }
+  .empty-msg {
+    font-size: 20px;
+    font-weight: 700;
+    color: #9cb4e0;
+    margin: auto 0;
+    text-align: center;
+  }
+
+  /* Setup overlay when FH.url() is empty */
+  .setup-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(16, 19, 28, 0.96);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+    z-index: 50;
+  }
+  .setup-overlay.visible {
+    display: flex;
+  }
+  .setup-card {
+    max-width: 960px;
+    background: #161e36;
+    border: 3px solid #ffe066;
+    border-radius: 24px;
+    padding: 40px 48px;
+    text-align: center;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  }
+  .setup-card h2 {
+    margin: 0 0 16px 0;
+    font-size: 38px;
+    color: #ffe066;
+  }
+  .setup-card p {
+    margin: 0;
+    font-size: 32px;
+    line-height: 1.4;
+    font-weight: 700;
+    color: #ffffff;
+  }
+
+  /* Compact tuning for 1280x720 */
+  @media (max-height: 820px), (max-width: 1400px) {
+    .app { padding: 12px 18px; gap: 10px; }
+    .brand h1 { font-size: 24px; }
+    .day-label { font-size: 16px; }
+    .status-pill { font-size: 13px; padding: 4px 10px; }
+    .main { gap: 14px; }
+    .panel { padding: 12px 16px; border-radius: 14px; }
+    .panel-title { font-size: 18px; margin-bottom: 8px; }
+    .lanes { gap: 8px; }
+    .lane { padding: 8px 12px; gap: 6px; border-radius: 12px; }
+    .kid-dot { width: 14px; height: 14px; }
+    .kid-name { font-size: 21px; }
+    .chore-count { font-size: 20px; }
+    .done-badge { font-size: 18px; padding: 2px 12px; }
+    .track-wrap { height: 28px; padding-right: 34px; }
+    .track { height: 13px; }
+    .runner { width: 30px; height: 30px; font-size: 16px; border-width: 2px; }
+    .finish-flag { font-size: 22px; }
+    .right-col { gap: 12px; }
+    .now-list { gap: 5px; }
+    .now-row { padding: 5px 10px; border-radius: 10px; }
+    .now-left { min-width: 86px; gap: 8px; }
+    .person-dot { width: 11px; height: 11px; }
+    .person-name { font-size: 16px; }
+    .now-icon { font-size: 16px; }
+    .now-chore { font-size: 17px; }
+    .now-room { font-size: 12px; }
+    .opt-list { gap: 6px; }
+    .opt-group { padding: 6px 10px; }
+    .opt-kid { font-size: 14px; margin-bottom: 4px; }
+    .opt-chip { font-size: 14px; padding: 2px 8px; }
+    .empty-msg { font-size: 16px; }
+    .setup-card h2 { font-size: 30px; }
+    .setup-card p { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <h1>Family Hub</h1>
+      <span id="dayLabel" class="day-label"></span>
+    </div>
+    <div id="offlineNote" class="status-pill"></div>
+  </div>
+
+  <div class="main">
+    <section class="panel race-panel">
+      <h2 class="panel-title"><span>Chores race</span></h2>
+      <div id="lanes" class="lanes"></div>
+    </section>
+
+    <div class="right-col">
+      <section class="panel now-panel">
+        <h2 class="panel-title"><span>Right now</span></h2>
+        <div id="nowList" class="now-list"></div>
+      </section>
+
+      <section class="panel opt-panel">
+        <h2 class="panel-title"><span>Open optional chores</span></h2>
+        <div id="optList" class="opt-list"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div id="setupOverlay" class="setup-overlay">
+  <div class="setup-card">
+    <h2>Family Hub Setup</h2>
+    <p>Open this page with ?hub=&lt;the Sheet's /exec link&gt; once.</p>
+  </div>
+</div>
+
+<script>
+/* FH-HUB START — Family Hub client, v1. Canonical copy: kids-learning/family-hub/site/hub.js.
+   Apps on harrislaking.github.io share one origin, so they share localStorage: the person picked on the
+   kids' page, the hub link and the send queue are the same in every app. Copy this block whole. */
+(function (root) {
+  var BUILT_IN = '';   // the Sheet's /exec link; set once King deploys (FH contract, CONTRACT.md)
+  var K = {url: 'fh.url', person: 'fh.person', queue: 'fh.queue', last: 'fh.last'};
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+  function q() { try { return JSON.parse(ls(K.queue) || '[]'); } catch (e) { return []; } }
+  (function () { var m = /[?&]hub=([^&]+)/.exec(root.location ? root.location.search : ''); if (m) ls(K.url, decodeURIComponent(m[1])); })();
+  var FH = {
+    url: function () { return ls(K.url) || BUILT_IN; },
+    person: function () { try { return JSON.parse(ls(K.person) || 'null'); } catch (e) { return null; } },   // {id, name}
+    setPerson: function (p) { ls(K.person, p ? JSON.stringify({id: p.id, name: p.name}) : null); },
+    last: function () { try { return JSON.parse(ls(K.last) || 'null'); } catch (e) { return null; } },   // last state seen (offline)
+    state: function () {
+      var u = FH.url(); if (!u) return Promise.reject(new Error('no hub link'));
+      return fetch(u + (u.indexOf('?') < 0 ? '?' : '&') + 'fh=state', {redirect: 'follow'}).then(function (r) { return r.json(); })
+        .then(function (s) { if (s && s.ok) ls(K.last, JSON.stringify(s)); return s; });
+    },
+    // Send now; resolves with the new state (or {ok:false,error}). Use for things a person waits on.
+    post: function (x) {
+      var u = FH.url(); if (!u) return Promise.reject(new Error('no hub link'));
+      x.fh = x.fh || x.action;
+      return fetch(u, {method: 'POST', redirect: 'follow', body: JSON.stringify(x)}).then(function (r) { return r.json(); })
+        .then(function (s) { if (s && s.ok && s.people) ls(K.last, JSON.stringify(s)); return s; });
+    },
+    // Queue a learning event and try to send. Survives offline; sent later from any app.
+    earn: function (app, ref) {
+      var p = FH.person(); if (!p) return false;
+      var list = q(); list.push({fh: 'learn', person: p.id, app: app, ref: String(ref).slice(0, 80), at: new Date().toISOString()});
+      ls(K.queue, JSON.stringify(list.slice(-100))); FH.flush(); return true;
+    },
+    flush: function () {
+      var list = q(); if (!list.length || !FH.url() || (root.navigator && root.navigator.onLine === false)) return Promise.resolve();
+      var x = list[0];
+      return FH.post(x).then(function (s) {
+        var rest = q().filter(function (y) { return !(y.at === x.at && y.ref === x.ref); }); ls(K.queue, JSON.stringify(rest));
+        if (rest.length) return FH.flush();
+      }, function () {});
+    },
+    coins: function () { var s = FH.last(), p = FH.person(); if (!s || !p) return null;
+      var me = (s.people || []).filter(function (o) { return o.id === p.id; })[0]; return me ? me.coins : null; },
+    // Spend: needs the network (the Sheet holds the balance). Resolves {ok, coins} or {ok:false, error}.
+    spend: function (app, coins, item) {
+      var p = FH.person(); if (!p) return Promise.resolve({ok: false, error: 'pick who you are on the Family Hub page'});
+      return FH.post({fh: 'spend', person: p.id, app: app, coins: coins, item: item}).then(function (s) {
+        var me = s.people ? s.people.filter(function (o) { return o.id === p.id; })[0] : null;
+        return {ok: !!s.ok, error: s.error, coins: me ? me.coins : null};
+      }, function () { return {ok: false, error: 'no connection'}; });
+    }
+  };
+  root.FH = FH;
+  if (root.addEventListener) root.addEventListener('online', function () { FH.flush(); });
+})(typeof window !== 'undefined' ? window : this);
+/* FH-HUB END */
+</script>
+
+<script>
+(function () {
+  'use strict';
+
+  var prevCurrentById = {};
+  var offlineSince = null;
+
+  function esc(s) {
+    return String(s === undefined || s === null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function pad2(n) {
+    return n < 10 ? '0' + n : String(n);
+  }
+
+  function formatHHMM(d) {
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  function byName(a, b) {
+    var na = String(a && a.name ? a.name : '').toLowerCase();
+    var nb = String(b && b.name ? b.name : '').toLowerCase();
+    if (na < nb) return -1;
+    if (na > nb) return 1;
+    return 0;
+  }
+
+  function safeColor(c) {
+    return c && typeof c === 'string' ? c : '#4dd2ff';
+  }
+
+  function setOfflineNote(msg) {
+    var el = document.getElementById('offlineNote');
+    if (!el) return;
+    if (msg) {
+      el.textContent = msg;
+      el.className = 'status-pill visible';
+    } else {
+      el.textContent = '';
+      el.className = 'status-pill';
+    }
+  }
+
+  function renderBoard(state) {
+    var setupEl = document.getElementById('setupOverlay');
+    if (setupEl && state) {
+      setupEl.className = 'setup-overlay';
+    }
+
+    var s = state || {};
+    var people = Array.isArray(s.people) ? s.people : [];
+
+    var dayEl = document.getElementById('dayLabel');
+    if (dayEl) {
+      dayEl.textContent = s.day ? String(s.day) : '';
+    }
+
+    var kids = people.filter(function (p) { return p && p.role === 'kid'; }).slice().sort(byName);
+    var parents = people.filter(function (p) { return p && p.role === 'parent'; }).slice().sort(byName);
+    var everyone = kids.concat(parents);
+
+    // 1. Left two thirds: Chores race (kids only, ordered by name)
+    var lanesEl = document.getElementById('lanes');
+    if (lanesEl) {
+      if (!kids.length) {
+        lanesEl.innerHTML = '<div class="empty-msg">No kids on the board yet.</div>';
+      } else {
+        var lanesHtml = '';
+        for (var i = 0; i < kids.length; i++) {
+          var k = kids[i];
+          var req = k.required || {done: 0, total: 0};
+          var done = Number(req.done) || 0;
+          var total = Number(req.total) || 0;
+          var allDone = total > 0 && done >= total;
+          var pct = total > 0 ? Math.max(0, Math.min(100, Math.round((done / total) * 100))) : 0;
+          var col = safeColor(k.color);
+          var marker = k.emoji ? esc(k.emoji) : esc((k.name || '?').charAt(0).toUpperCase());
+
+          lanesHtml +=
+            '<div class="lane' + (allDone ? ' lane-done' : '') + '">' +
+              '<div class="lane-header">' +
+                '<div class="lane-who">' +
+                  '<span class="kid-dot" style="background:' + esc(col) + ';"></span>' +
+                  '<span class="kid-name">' + esc(k.name) + '</span>' +
+                '</div>' +
+                '<div class="lane-stats">' +
+                  '<span class="chore-count">' + done + ' / ' + total + '</span>' +
+                  (allDone ? '<span class="done-badge">Done!</span>' : '') +
+                '</div>' +
+              '</div>' +
+              '<div class="track-wrap">' +
+                '<div class="track">' +
+                  '<div class="track-fill" style="width:' + pct + '%;background:' + esc(col) + ';"></div>' +
+                  '<div class="runner" style="left:' + pct + '%;background:' + esc(col) + ';">' + marker + '</div>' +
+                '</div>' +
+                '<span class="finish-flag" aria-hidden="true">&#127937;</span>' +
+              '</div>' +
+            '</div>';
+        }
+        lanesEl.innerHTML = lanesHtml;
+      }
+    }
+
+    // 2. Top right: Everyone (kids AND parents)
+    var nowEl = document.getElementById('nowList');
+    if (nowEl) {
+      if (!everyone.length) {
+        nowEl.innerHTML = '<div class="empty-msg">Waiting for family data...</div>';
+      } else {
+        var nowHtml = '';
+        for (var j = 0; j < everyone.length; j++) {
+          var p = everyone[j];
+          var cur = p.current || {};
+          var kind = cur.kind || 'free';
+          var choreText = cur.chore ? String(cur.chore) : '';
+          var roomText = cur.room ? String(cur.room) : '';
+          var pid = p.id || p.name || String(j);
+          var sig = kind + '|' + choreText + '|' + roomText;
+          var changed = false;
+
+          if (p.role === 'kid') {
+            if (Object.prototype.hasOwnProperty.call(prevCurrentById, pid) && prevCurrentById[pid] !== sig) {
+              changed = true;
+            }
+            prevCurrentById[pid] = sig;
+          }
+
+          var icon = '';
+          var displayText = '';
+          var displayRoom = '';
+          var choreClass = 'now-chore';
+
+          if (kind === 'status') {
+            icon = '&#128172;';
+            displayText = choreText;
+            displayRoom = roomText;
+            choreClass += ' is-status';
+          } else if (kind === 'free') {
+            if (p.role === 'parent') {
+              icon = '';
+              displayText = '';
+              displayRoom = '';
+            } else {
+              icon = '&#10024;';
+              displayText = choreText || 'Chores done';
+              displayRoom = '';
+              choreClass += ' is-free';
+            }
+          } else {
+            icon = '&#129529;';
+            displayText = choreText;
+            displayRoom = roomText;
+          }
+
+          nowHtml +=
+            '<div class="now-row' + (changed ? ' row-glow' : '') + '">' +
+              '<div class="now-left">' +
+                '<span class="person-dot" style="background:' + esc(safeColor(p.color)) + ';"></span>' +
+                '<span class="person-name">' + esc(p.name) + '</span>' +
+              '</div>' +
+              '<div class="now-right">' +
+                (icon ? '<span class="now-icon" aria-hidden="true">' + icon + '</span>' : '') +
+                '<div class="now-text">' +
+                  (displayText ? '<span class="' + choreClass + '">' + esc(displayText) + '</span>' : '') +
+                  (displayRoom ? '<span class="now-room">&middot; ' + esc(displayRoom) + '</span>' : '') +
+                '</div>' +
+              '</div>' +
+            '</div>';
+        }
+        nowEl.innerHTML = nowHtml;
+      }
+    }
+
+    // 3. Bottom right: Today's optional chores open for each kid
+    var optEl = document.getElementById('optList');
+    if (optEl) {
+      var optHtml = '';
+      for (var m = 0; m < kids.length; m++) {
+        var kid = kids[m];
+        var chores = Array.isArray(kid.chores) ? kid.chores : [];
+        var openOpt = chores.filter(function (c) {
+          return c && c.optional && c.state === 'todo';
+        });
+        if (!openOpt.length) continue;
+
+        var chips = '';
+        for (var n = 0; n < openOpt.length; n++) {
+          var ch = openOpt[n];
+          var coins = Number(ch.coins) || 0;
+          chips +=
+            '<span class="opt-chip">' +
+              esc(ch.chore) +
+              '<span class="opt-coins">+' + coins + '</span>' +
+            '</span>';
+        }
+
+        optHtml +=
+          '<div class="opt-group">' +
+            '<div class="opt-kid">' +
+              '<span class="person-dot" style="background:' + esc(safeColor(kid.color)) + ';"></span>' +
+              '<span>' + esc(kid.name) + '</span>' +
+            '</div>' +
+            '<div class="opt-items">' + chips + '</div>' +
+          '</div>';
+      }
+
+      if (!optHtml) {
+        optEl.innerHTML = '<div class="empty-msg">No open optional chores right now.</div>';
+      } else {
+        optEl.innerHTML = optHtml;
+      }
+    }
+  }
+
+  window.renderBoard = renderBoard;
+
+  function poll() {
+    if (!window.FH || !window.FH.url()) {
+      var setupEl = document.getElementById('setupOverlay');
+      if (setupEl) setupEl.className = 'setup-overlay visible';
+      return;
+    }
+
+    window.FH.state().then(function (s) {
+      if (s && s.ok) {
+        offlineSince = null;
+        setOfflineNote('');
+        renderBoard(s);
+      } else {
+        if (!offlineSince) offlineSince = formatHHMM(new Date());
+        setOfflineNote('offline since ' + offlineSince);
+        var cached = window.FH.last();
+        if (cached) renderBoard(cached);
+      }
+    }, function () {
+      if (!offlineSince) offlineSince = formatHHMM(new Date());
+      setOfflineNote('offline since ' + offlineSince);
+      var cached = window.FH.last();
+      if (cached) renderBoard(cached);
+    });
+  }
+
+  if (!window.FH || !window.FH.url()) {
+    var setupEl = document.getElementById('setupOverlay');
+    if (setupEl) setupEl.className = 'setup-overlay visible';
+    var cached = window.FH ? window.FH.last() : null;
+    if (cached) renderBoard(cached);
+  } else {
+    var initial = window.FH.last();
+    if (initial) renderBoard(initial);
+    poll();
+  }
+
+  setInterval(poll, 5000);
+})();
+</script>
+</body>
+</html>
