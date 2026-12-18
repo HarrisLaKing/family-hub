@@ -27,8 +27,8 @@
   #list .row.head { border-top: 0; font-size: 1.6vh; color: #6b4a2b; font-weight: 700; padding-top: 0; }
   #list .nm { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #list .dot { display: inline-block; width: 1.4vh; height: 1.4vh; border-radius: 50%; margin-right: .8vh; border: .15vh solid #2e1f12; }
-  #list .doing { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #list .doing small { font-size: 1.6vh; color: #6b4a2b; margin-left: .6vh; }
+  #list .doing { overflow-wrap: anywhere; }
+  #list .doing small { font-size: 1.6vh; color: #6b4a2b; margin-left: .6vh; white-space: nowrap; }
   #list .done { color: #1f7a3a; font-weight: 700; }
   /* Bottom left: music, only while a parent has set a YouTube link (parents' page). */
   #music { left: 1.6vh; bottom: 1.6vh; padding: 1vh; display: none; align-items: center; gap: 1.4vh; }
@@ -391,16 +391,24 @@ function fitCamera() {
   const listEl = document.getElementById('list'), W = innerWidth, Hh = innerHeight;
   const xr = listEl ? 1 - 2 * (listEl.offsetWidth + innerHeight * .032) / W : .94, shift = (xr - .94) / 2;
   camera.setViewOffset(W, Hh, -shift * W / 2, 0, W, Hh);
+  // While the music card shows (bottom left), the yard's near-left corner must clear it (Google 12-18): first slide
+  // the view up (the top has room under the title), and only zoom out if that is not enough.
+  const mus = document.getElementById('music'), mr = mus && mus.classList.contains('on') ? mus.getBoundingClientRect() : null;
+  const mx = mr ? 2 * (mr.right + 8) / W - 1 : -2, my = mr ? 1 - 2 * (mr.top - 8) / Hh : -2;
   const pts = [];
   for (const x of [B.x0 - 2, B.x1 + 2]) for (const z of [B.z0 - 2, B.z1 + 2]) for (const y of [0, 9]) pts.push(new THREE.Vector3(x, y, z));
+  const corner = new THREE.Vector3(B.x0, 0, B.z1);   // the real near-left corner of the plan, no margin
   const look = new THREE.Vector3(cx, 0, cz);
-  let dist = 20;
+  let dist = 20, dy = 0;
   for (let i = 0; i < 400; i++) {
     camera.position.set(cx, Math.cos(tilt) * dist, cz + Math.sin(tilt) * dist); camera.lookAt(look); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
+    const c = corner.clone().project(camera);
+    dy = mr && c.x < mx ? Math.max(0, my - c.y) : 0;
     let ok = true;
-    for (const p of pts) { const v = p.clone().project(camera); if (v.x < -.94 || v.x > xr || v.y > .80 || v.y < -.95) { ok = false; break; } }
+    for (const p of pts) { const v = p.clone().project(camera); if (v.x < -.94 || v.x > xr || v.y + dy > (dy ? .86 : .80) || v.y < -.95) { ok = false; break; } }
     if (ok) break; dist *= 1.03;
   }
+  if (dy) { camera.setViewOffset(W, Hh, -shift * W / 2, dy * Hh / 2, W, Hh); camera.updateProjectionMatrix(); }
 }
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
@@ -498,7 +506,7 @@ function renderList(ppl) {
     const cur = p.current || {}, kind = cur.kind || 'free', row = document.createElement('div'), nm = document.createElement('span'),
           dot = document.createElement('span'), doing = document.createElement('span');
     row.className = 'row'; nm.className = 'nm'; dot.className = 'dot'; dot.style.background = okColor(p.color); doing.className = 'doing';
-    nm.appendChild(dot); nm.appendChild(document.createTextNode(p.name || p.id));
+    nm.appendChild(dot); nm.appendChild(document.createTextNode((p.emoji ? p.emoji + ' ' : '') + (p.name || p.id)));
     if (kind === 'chore') {
       doing.textContent = '\u{1F9F9} ' + (cur.chore || '');
       if (cur.room) { const sm = document.createElement('small'); sm.textContent = '\u00b7 ' + cur.room; doing.appendChild(sm); }
@@ -534,10 +542,11 @@ function updateMusic(state) {
   musicNow = src;
   const panel = document.getElementById('music'), box = document.getElementById('musicFrame');
   box.innerHTML = '';
-  if (!src) { panel.classList.remove('on'); return; }
+  if (!src) { panel.classList.remove('on'); if (B) fitCamera(); return; }
   const f = document.createElement('iframe');
   f.src = src; f.title = 'Music'; f.allow = 'autoplay; encrypted-media'; f.referrerPolicy = 'strict-origin-when-cross-origin';
   box.appendChild(f); panel.classList.add('on');
+  if (B) fitCamera();
 }
 function renderMap(state) {
   if (!state || !state.people) return;
@@ -653,7 +662,7 @@ function demoState(tick) {   // made-up family for ?demo=1 (no hub needed)
 }
 
 setInterval(function () { clockEl.textContent = new Date().toLocaleDateString([], { weekday: 'long' }) + ' · ' + hhmm(new Date()); }, 1000);
-clockEl.textContent = hhmm(new Date());
+clockEl.textContent = new Date().toLocaleDateString([], { weekday: 'long' }) + ' · ' + hhmm(new Date());
 requestAnimationFrame(frame);
 loadHouse().then(function (h) {
   buildHouse(h);
