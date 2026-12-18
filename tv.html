@@ -98,10 +98,55 @@
     justify-content: space-between;
   }
 
-  /* Left two thirds: Chores race */
-  .race-panel {
+  /* Left two thirds: Chores race, with the music under it when a parent sets one */
+  .left-col {
     flex: 2;
     min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .race-panel {
+    flex: 1;
+    min-width: 0;
+  }
+  .music-panel {
+    display: none;
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 22px;
+  }
+  .music-panel.visible {
+    display: flex;
+  }
+  .music-frame {
+    width: 427px;
+    height: 240px;
+    flex-shrink: 0;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #000;
+  }
+  .music-frame iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+  }
+  .music-label {
+    font-size: 24px;
+    font-weight: 800;
+    color: #cfe2ff;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .music-note {
+    margin-top: 6px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #9cb4e0;
   }
   .lanes {
     flex: 1;
@@ -268,8 +313,24 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    min-width: 110px;
-    max-width: 38%;
+    width: 36%;
+    flex-shrink: 0;
+  }
+  .now-head {
+    display: flex;
+    gap: 12px;
+    padding: 0 12px 4px 12px;
+    border-bottom: 2px solid #263559;
+    font-size: 16px;
+    font-weight: 800;
+    color: #9cb4e0;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    flex-shrink: 0;
+  }
+  .now-head span:first-child {
+    width: 36%;
+    flex-shrink: 0;
   }
   .person-dot {
     width: 14px;
@@ -289,11 +350,11 @@
   .now-right {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: flex-start;
     gap: 8px;
     min-width: 0;
     flex: 1;
-    text-align: right;
+    text-align: left;
   }
   .now-icon {
     font-size: 22px;
@@ -303,7 +364,7 @@
     min-width: 0;
     display: flex;
     align-items: baseline;
-    justify-content: flex-end;
+    justify-content: flex-start;
     gap: 8px;
     flex-wrap: nowrap;
     overflow: hidden;
@@ -463,7 +524,13 @@
     .right-col { gap: 12px; }
     .now-list { gap: 5px; }
     .now-row { padding: 5px 10px; border-radius: 10px; }
-    .now-left { min-width: 86px; gap: 8px; }
+    .now-left { gap: 8px; }
+    .now-head { font-size: 12px; padding: 0 10px 3px 10px; }
+    .left-col { gap: 12px; }
+    .music-panel { gap: 16px; }
+    .music-frame { width: 249px; height: 140px; }
+    .music-label { font-size: 18px; }
+    .music-note { font-size: 12px; }
     .person-dot { width: 11px; height: 11px; }
     .person-name { font-size: 16px; }
     .now-icon { font-size: 16px; }
@@ -490,14 +557,26 @@
   </div>
 
   <div class="main">
-    <section class="panel race-panel">
-      <h2 class="panel-title"><span>Chores race</span></h2>
-      <div id="lanes" class="lanes"></div>
-    </section>
+    <div class="left-col">
+      <section class="panel race-panel">
+        <h2 class="panel-title"><span>Chores race</span></h2>
+        <div id="lanes" class="lanes"></div>
+      </section>
+
+      <!-- Bottom left: music. A parent sets the YouTube link on the parents' page. Kept out of
+           renderBoard's rewrites, so a poll never restarts the song. -->
+      <section id="musicPanel" class="panel music-panel">
+        <div id="musicFrame" class="music-frame"></div>
+        <div>
+          <div class="music-label">&#127925; Music</div>
+          <div class="music-note">Change or stop it on the parents' page.</div>
+        </div>
+      </section>
+    </div>
 
     <div class="right-col">
       <section class="panel now-panel">
-        <h2 class="panel-title"><span>Right now</span></h2>
+        <h2 class="panel-title"><span>Who's doing what</span></h2>
         <div id="nowList" class="now-list"></div>
       </section>
 
@@ -622,7 +701,44 @@
     }
   }
 
+  // A YouTube link (watch, youtu.be, shorts, live, embed, playlist) -> a safe embed address, or ''.
+  // Only an 11-character video id and a playlist id are taken from it; nothing else reaches the page.
+  function musicEmbed(link) {
+    var u;
+    try { u = new URL(String(link || '').trim()); } catch (e) { return ''; }
+    if (u.protocol !== 'https:' || !/^(www\.|m\.|music\.)?(youtube\.com|youtu\.be)$/i.test(u.hostname)) return '';
+    var id = '', list = u.searchParams.get('list') || '';
+    if (/youtu\.be$/i.test(u.hostname)) id = u.pathname.split('/')[1] || '';
+    else if (u.pathname === '/watch') id = u.searchParams.get('v') || '';
+    else { var m = /^\/(shorts|live|embed)\/([^/?#]+)/.exec(u.pathname); if (m) id = m[2]; }
+    if (!/^[A-Za-z0-9_-]{11}$/.test(id)) id = '';
+    if (!/^[A-Za-z0-9_-]{10,64}$/.test(list)) list = '';
+    var base = 'https://www.youtube-nocookie.com/embed/', tail = 'autoplay=1&loop=1&rel=0&playsinline=1';
+    if (id && list) return base + id + '?list=' + list + '&' + tail;
+    if (id) return base + id + '?playlist=' + id + '&' + tail;
+    if (list) return base + 'videoseries?list=' + list + '&' + tail;
+    return '';
+  }
+  var musicNow = null;
+  function updateMusic(state) {
+    var src = musicEmbed(state && state.settings && state.settings.tvMusic);
+    if (src === musicNow) return;   // same song: leave the player alone
+    musicNow = src;
+    var panel = document.getElementById('musicPanel'), box = document.getElementById('musicFrame');
+    if (!panel || !box) return;
+    box.innerHTML = '';
+    if (!src) { panel.className = 'panel music-panel'; return; }
+    var f = document.createElement('iframe');
+    f.src = src; f.title = 'Music';
+    f.allow = 'autoplay; encrypted-media';
+    f.referrerPolicy = 'strict-origin-when-cross-origin';
+    box.appendChild(f);
+    panel.className = 'panel music-panel visible';
+  }
+  window.musicEmbed = musicEmbed;
+
   function renderBoard(state) {
+    updateMusic(state);
     var setupEl = document.getElementById('setupOverlay');
     if (setupEl && state) {
       setupEl.className = 'setup-overlay';
@@ -688,7 +804,7 @@
       if (!everyone.length) {
         nowEl.innerHTML = '<div class="empty-msg">Waiting for family data...</div>';
       } else {
-        var nowHtml = '';
+        var nowHtml = '<div class="now-head"><span>Who</span><span>Doing now</span></div>';
         for (var j = 0; j < everyone.length; j++) {
           var p = everyone[j];
           var cur = p.current || {};

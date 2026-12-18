@@ -65,7 +65,7 @@
     <div class="who hidden" id="whoBox"><span id="whoName"></span><button class="small" id="refreshBtn" type="button">Refresh</button><button class="small" id="signOutBtn" type="button">Sign out</button></div>
   </div>
   <nav id="nav" class="hidden">
-    <a href="#waiting">Waiting</a><a href="#today">Today</a><a href="#chores">Chores</a><a href="#settings">Settings</a>
+    <a href="#waiting">Waiting</a><a href="#today">Today</a><a href="#chores">Chores</a><a href="#music">Music</a><a href="#settings">Settings</a>
   </nav>
 </header>
 <main>
@@ -134,6 +134,17 @@
         </div>
       </form>
       <div id="choreList"></div>
+    </section>
+
+    <section id="music">
+      <h2>Music on the TV</h2>
+      <p class="meta" id="mNow">Nothing is playing.</p>
+      <label>A YouTube link (a song, a video or a playlist)
+        <input id="mLink" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
+      </label>
+      <div id="mMsg" class="msg hidden"></div>
+      <button class="ok act" id="mPlay" type="button">Play on the TV</button>
+      <button class="act" id="mStop" type="button">Stop the music</button>
     </section>
 
     <section id="settings">
@@ -335,7 +346,7 @@
     fillParents(); setTitle();
     if (!me || !state) return;
     renderWaiting(); renderToday(); renderChores(); fillWho(); fillSettings(false);
-    setButtons();
+    setButtons(); fillMusic();
   }
   function renderWaiting() {
     var list = $('waitList'), p = (state.pending || []).slice();
@@ -518,7 +529,27 @@
     })();
   }
 
+  // ---------- music on the TV ----------
+  function fillMusic() {
+    var cur = (state && state.settings && state.settings.tvMusic) || '';
+    $('mNow').textContent = cur ? 'Playing on the TV: ' + cur : 'Nothing is playing.';
+    $('mStop').disabled = offline || !cur;
+  }
+  function setMusic(link) {
+    var box = $('mMsg');
+    if (link && !/^https:\/\/(www\.|m\.|music\.)?(youtube\.com|youtu\.be)\//i.test(link)) { msg(box, 'Paste a link from YouTube (it starts with https://www.youtube.com or https://youtu.be).'); return; }
+    msg(box, link ? 'Sending it to the TV…' : 'Stopping…', 'info');
+    send({fh: 'setting', key: 'tvMusic', value: link}).then(function (r) {
+      if (!r) { msg(box, 'The TV did not get it. Try again.'); return; }
+      msg(box, link ? 'Sent. The TV starts it within 5 seconds.' : 'Stopped.', 'info');
+      if (link) $('mLink').value = '';
+      fillMusic();
+    });
+  }
+
   // ---------- wire up ----------
+  $('mPlay').onclick = function () { setMusic($('mLink').value.trim()); };
+  $('mStop').onclick = function () { setMusic(''); };
   $('signInBtn').onclick = signIn;
   $('pinIn').onkeydown = function (e) { if (e.keyCode === 13) signIn(); };
   $('signOutBtn').onclick = function () { signOut(''); };
