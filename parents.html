@@ -535,11 +535,31 @@
     $('mNow').textContent = cur ? 'Playing on the TV: ' + cur : 'Nothing is playing.';
     $('mStop').disabled = offline || !cur;
   }
-  function setMusic(link) {
+  // The same reader the TV uses (copied from tv.html): a link it can't play is caught here, not on the TV.
+  function musicEmbed(link) {
+    var u;
+    try { u = new URL(String(link || '').trim()); } catch (e) { return ''; }
+    if (u.protocol !== 'https:' || !/^(www\.|m\.|music\.)?(youtube\.com|youtu\.be)$/i.test(u.hostname)) return '';
+    var id = '', list = u.searchParams.get('list') || '';
+    if (/youtu\.be$/i.test(u.hostname)) id = u.pathname.split('/')[1] || '';
+    else if (u.pathname === '/watch') id = u.searchParams.get('v') || '';
+    else { var m = /^\/(shorts|live|embed)\/([^/?#]+)/.exec(u.pathname); if (m) id = m[2]; }
+    if (!/^[A-Za-z0-9_-]{11}$/.test(id)) id = '';
+    if (!/^[A-Za-z0-9_-]{10,64}$/.test(list)) list = '';
+    var base = 'https://www.youtube-nocookie.com/embed/', tail = 'autoplay=1&loop=1&rel=0&playsinline=1';
+    if (id && list) return base + id + '?list=' + list + '&' + tail;
+    if (id) return base + id + '?playlist=' + id + '&' + tail;
+    if (list) return base + 'videoseries?list=' + list + '&' + tail;
+    return '';
+  }
+  function setMusic(link, stop) {
     var box = $('mMsg');
-    if (link && !/^https:\/\/(www\.|m\.|music\.)?(youtube\.com|youtu\.be)\//i.test(link)) { msg(box, 'Paste a link from YouTube (it starts with https://www.youtube.com or https://youtu.be).'); return; }
-    msg(box, link ? 'Sending it to the TV…' : 'Stopping…', 'info');
-    send({fh: 'setting', key: 'tvMusic', value: link}).then(function (r) {
+    if (!stop && !link) { msg(box, 'Paste a YouTube link first.'); return; }
+    if (!stop && !musicEmbed(link)) { msg(box, 'The TV can\u2019t play that link. Use a link to one song, video or playlist (it has watch?v=, youtu.be/ or list= in it).'); return; }
+    msg(box, stop ? 'Stopping…' : 'Sending it to the TV…', 'info');
+    $('mPlay').disabled = $('mStop').disabled = true;
+    send({fh: 'setting', key: 'tvMusic', value: stop ? '' : link}).then(function (r) {
+      $('mPlay').disabled = offline; fillMusic();
       if (!r) { msg(box, 'The TV did not get it. Try again.'); return; }
       msg(box, link ? 'Sent. The TV starts it within 5 seconds.' : 'Stopped.', 'info');
       if (link) $('mLink').value = '';
@@ -548,8 +568,8 @@
   }
 
   // ---------- wire up ----------
-  $('mPlay').onclick = function () { setMusic($('mLink').value.trim()); };
-  $('mStop').onclick = function () { setMusic(''); };
+  $('mPlay').onclick = function () { setMusic($('mLink').value.trim(), false); };
+  $('mStop').onclick = function () { setMusic('', true); };
   $('signInBtn').onclick = signIn;
   $('pinIn').onkeydown = function (e) { if (e.keyCode === 13) signIn(); };
   $('signOutBtn').onclick = function () { signOut(''); };

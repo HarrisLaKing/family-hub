@@ -835,7 +835,7 @@
           } else if (kind === 'free') {
             if (p.role === 'parent') {
               icon = '';
-              displayText = '';
+              displayText = '\u2014';   // nothing set: a dash, so the row doesn't look broken
               displayRoom = '';
             } else {
               icon = '&#10024;';
