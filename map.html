@@ -6,8 +6,9 @@
 <title>Family Map</title>
 <link rel="icon" href="data:,">
 <style>
-  /* Living-room TV view (Mac mini over HDMI, 1920x1080 or 1280x720). Nothing to click. Sizes in vh so both fit. */
-  html, body { margin: 0; height: 100%; background: #2a1c11; overflow: hidden; cursor: none;
+  /* Living-room TV view (Mac mini over HDMI, 1920x1080 or 1280x720). Touch or mouse: tap a "Doing now" cell to pick
+     what you're doing, tap a dog to say inside / outside (King 12-18). Sizes in vh so both fit. */
+  html, body { margin: 0; height: 100%; background: #2a1c11; overflow: hidden;
                font-family: Georgia, "Times New Roman", serif; }
   #stage { position: fixed; inset: 0; }
   #stage canvas { display: block; }
@@ -43,6 +44,28 @@
   .who .cap { font-size: 1.6vh; font-style: italic; color: #fff8e6; background: rgba(46,31,18,.82); border-radius: .8vh;
               padding: .1vh .9vh; margin-top: .3vh; display: inline-block; max-width: 22vh; overflow: hidden; text-overflow: ellipsis; }
   .who .cap:empty { display: none; }
+  #list .doing[data-id] { cursor: pointer; border-radius: .8vh; padding: .2vh .6vh; margin: -.2vh -.6vh; }
+  #list .doing[data-id]:hover { background: rgba(107,74,43,.15); }
+  #list .doing[data-id]::after { content: ' \25BE'; color: #6b4a2b; font-size: 1.6vh; }
+  #pets { margin-top: .8vh; border-top: .3vh solid rgba(107,74,43,.5); padding-top: .6vh; display: flex; flex-wrap: wrap; gap: .8vh; }
+  #pets:empty { display: none; }
+  .petbtn { font: inherit; font-size: 1.9vh; color: #2e1f12; background: #fff8e6; border: .25vh solid #6b4a2b; border-radius: 1vh;
+            padding: .4vh 1vh; cursor: pointer; }
+  .petbtn.out { background: #cfe5b8; }
+  .petbtn:disabled { cursor: default; opacity: .85; }
+  .pet { position: fixed; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap; font-size: 1.5vh; font-weight: 700;
+         color: #2e1f12; background: rgba(250,241,216,.85); border-radius: .8vh; padding: 0 .7vh; }
+  /* The picker: big emoji buttons, so the little one can choose without reading */
+  #picker { position: fixed; inset: 0; background: rgba(20,12,6,.55); display: none; align-items: center; justify-content: center; z-index: 20; }
+  #picker.on { display: flex; }
+  #picker .pk { position: static; width: min(94vw, 130vh); max-height: 92vh; overflow: auto; padding: 2vh; box-sizing: border-box; }
+  #picker .ph { display: flex; justify-content: space-between; align-items: center; font-size: 3vh; font-weight: 700; font-style: italic; margin-bottom: 1.4vh; }
+  #pkGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(19vh, 1fr)); gap: 1.2vh; }
+  #picker button { font: inherit; color: #2e1f12; background: #fff8e6; border: .3vh solid #6b4a2b; border-radius: 1.4vh; cursor: pointer; }
+  #picker .opt { display: flex; flex-direction: column; align-items: center; gap: .4vh; padding: 1.2vh .6vh; font-size: 1.9vh; }
+  #picker .opt .em { font-size: 6.5vh; line-height: 1.1; }
+  #picker .opt.now { background: #cfe5b8; }
+  #picker #pkX { font-size: 2.6vh; padding: .4vh 1.6vh; }
 </style>
 <script>
 /* FH-HUB START — Family Hub client, v1. Canonical copy: kids-learning/family-hub/site/hub.js.
@@ -107,7 +130,8 @@
 <div id="stage"></div>
 <div id="title"><b>Family Map</b><span id="clock"></span></div>
 <div id="tag"></div>
-<div id="list" class="card"><div class="lh">Who's doing what</div><div id="rows"><div class="row head"><span>Who</span><span>Doing now</span></div></div></div>
+<div id="list" class="card"><div class="lh">Who's doing what</div><div id="rows"><div class="row head"><span>Who</span><span>Doing now</span></div></div><div id="pets"></div></div>
+<div id="picker"><div class="pk card"><div class="ph"><span id="pkWho"></span><button id="pkX" aria-label="Close">&#10006;</button></div><div id="pkGrid"></div></div></div>
 <div id="music" class="card"><div id="musicFrame"></div><div><div class="ml">&#127925; Music</div><div class="mn">Change or stop it on the parents' page.</div></div></div>
 <script type="module">
 /* Family Map — the living-room TV view of the house. Each person is a little walker in the room of what they
@@ -155,7 +179,7 @@ const HOUSE = {   // King's house, sketch 7 (12-18): his wife's hand sketch + hi
     { name: 'Hallway'             , x: 40, z: 19, w: 7, d: 3, color: '#d8c7a0', props: false },
     { name: 'Hallway'             , x: 42.5, z: 15.5, w: 4.5, d: 3.5, color: '#d8c7a0', props: false },
     { name: 'Living room'         , x: 19.5, z: 0, w: 16, d: 21.5, color: '#c9b27c', tv: true },
-    { name: 'Kitchen'             , x: 19.5, z: 21.5, w: 16, d: 9.5, color: '#e0c68a', aliases: ['dining', 'dining room', 'breakfast'] },
+    { name: 'Kitchen'             , x: 19.5, z: 21.5, w: 16, d: 9.5, color: '#e0c68a', props: false, aliases: ['dining', 'dining room', 'breakfast'] },
     { name: 'Laundry'             , x: 12, z: 19.5, w: 4, d: 6, color: '#b9c4b0' },
     { name: 'Laundry hall'        , x: 16, z: 19.5, w: 3.5, d: 6, color: '#d8c7a0', props: false, aliases: ['back hall'] },
     { name: "Boys' bathroom"      , x: 47, z: 7, w: 8, d: 10, color: '#a8d0cc', aliases: ['bathroom', 'hall bath', 'hall bathroom', 'kids bathroom', 'other bathroom'] },
@@ -168,7 +192,9 @@ const HOUSE = {   // King's house, sketch 7 (12-18): his wife's hand sketch + hi
     { name: 'Water heater'        , x: 7, z: 22.5, w: 5, d: 3, color: '#b8ad9a', props: false },
     { name: 'Storage closet'      , x: 35.5, z: 15.5, w: 4.5, d: 3.5, color: '#bfb39a', props: false },
     { name: 'Furnace'             , x: 40, z: 15.5, w: 2.5, d: 3.5, color: '#b8ad9a', props: false },
-    { name: 'Outside'             , x: 19.5, z: 31, w: 35.5, d: 12, color: '#9dbb78', outdoor: true, aliases: ['yard', 'front yard', 'porch', 'walkway', 'driveway'] }
+    { name: 'Outside'             , x: 19.5, z: 31, w: 35.5, d: 12, color: '#9dbb78', outdoor: true, aliases: ['yard', 'front yard', 'porch', 'walkway', 'driveway'] },
+    { name: 'Outside'             , x: -6, z: 41, w: 25.5, d: 2, color: '#9dbb78', outdoor: true, props: false },    // in front of the boys' room
+    { name: 'Outside'             , x: -6, z: 20, w: 6, d: 21, color: '#9dbb78', outdoor: true, props: false }      // its left side: the trash cans
   ],
   doors: [
     { x: 37.75, z: 31 },              // front door: hallway -> porch
@@ -193,18 +219,37 @@ const HOUSE = {   // King's house, sketch 7 (12-18): his wife's hand sketch + hi
     { x: 7, z: 17 },                  // master bedroom -> master bath, near its front end
     { x: 3.5, z: 8.5 }                // master bath -> master closet
   ],
-  extras: [   // plain blocks, Google's second look 12-18: the porch slab and the living-room fireplace
-    { x: 35.5, z: 31, w: 19.5, d: 3, h: .4, color: '#b9ae9c' },
-    { x: 23.5, z: .3, w: 5, d: 1.6, h: 3.2, color: '#8c4a32' }
+  extras: [   // plain blocks: x,z = top-left corner, w,d,h size, y = height it starts at, round = a can
+    { x: 35.5, z: 31, w: 19.5, d: 3, h: .4, color: '#b9ae9c' },                  // porch slab (Google 12-18)
+    { x: 23.5, z: .3, w: 5, d: 1.6, h: 3.2, color: '#8c4a32' },                  // living-room fireplace
+    // the kitchen (King 12-18): an island; a long table for 7 at right angles to it, by the hallway side
+    { x: 22.5, z: 24, w: 7, d: 2.6, h: 3, color: '#b07a45' }, { x: 22.3, z: 23.8, w: 7.4, d: 3, y: 3, h: .2, color: '#e9e2d0' },
+    { x: 31.9, z: 23.4, w: 1.6, d: 6.4, h: 2.3, color: '#5e3e22' }, { x: 31.4, z: 22.8, w: 2.6, d: 7.6, y: 2.3, h: .25, color: '#7a5230' },
+    { x: 19.9, z: 28.2, w: 2.6, d: 2.4, h: 6, color: '#f4efe2' },                // fridge
+    { x: 22.8, z: 29.5, w: 4.2, d: 1.4, h: 3, color: '#b07a45' },                // counter and sink, front wall
+    { x: 27, z: 31, w: 8, d: 1, h: 2.2, color: '#9fc3d6' },                      // the big bay window, facing the street
+    { x: 28.4, z: 29.6, w: 1.3, h: 2.4, round: true, color: '#555555' },          // kitchen trash can, by the window
+    { x: -2.4, z: 37.4, w: 1.9, h: 3, round: true, color: '#3d5a3d' },            // outdoor cans, facing the neighbor's house
+    { x: -2.4, z: 39.6, w: 1.9, h: 3, round: true, color: '#33475b' }
   ],
-  // Places inside a room. A chore whose words include every word of `all` sends the person to stand at x,z (King 12-18).
+  // Places inside a room (King 12-18). A chore or status whose words hold every word of `all`, at least one of `any`
+  // and none of `not` sends the person to stand at x,z, or to the first free seat in `seats`. `via` = stop there first.
   spots: [
-    { name: 'Dog bowls', all: ['dog'], not: ['walk', 'wash', 'bath', 'brush'], room: 'Living room', x: 34.3, z: 2.4, bowls: [[34.6, .9], [35.1, .9]] },
-    { name: 'Cat food' , all: ['cat'], room: 'Hallway', x: 38.4, z: 28.6, bowls: [[39.4, 30.3]] }
+    { name: 'Dog bowls', all: ['dog'], not: ['walk', 'wash', 'bath', 'brush', 'play', 'pet'], room: 'Living room', x: 34.3, z: 2.4, bowls: [[34.6, .9], [35.1, .9]] },
+    { name: 'Cat food', all: ['cat'], not: ['play', 'pet', 'litter'], room: 'Hallway', x: 38.4, z: 28.6, bowls: [[39.4, 30.3]] },
+    { name: 'Trash liner', any: ['liner', 'change the trash', 'trash bag', 'new bag'], not: ['bathroom', 'bedroom'], room: 'Kitchen', x: 28.4, z: 28.2 },
+    { name: 'Outdoor trash cans', any: ['trash', 'garbage'], not: ['bathroom', 'bedroom'], room: 'Outside', x: -4.4, z: 38.5, via: { x: 28.4, z: 28.2, wait: 2 } },
+    { name: 'Island', any: ['eat', 'eating', 'breakfast', 'lunch', 'dinner', 'snack', 'meal'],
+      not: ['dishes', 'clean', 'wipe', 'clear', 'set', 'cook', 'sweep', 'make', 'prep', 'help'],
+      room: 'Kitchen', seats: [[23.6, 27.4], [25.9, 27.4], [28.2, 27.4], [25.9, 23]] },
+    { name: 'Long table', any: ['art', 'craft', 'computer', 'laptop', 'homework', 'drawing', 'coloring'], not: ['clean', 'wipe'], room: 'Kitchen',
+      seats: [[30.6, 24.2], [30.6, 26.5], [30.6, 28.8], [34.8, 24.2], [34.8, 26.5], [34.8, 28.8], [32.7, 22.1]] }
   ],
   homes: {}
 };
 
+(function () { const sp = HOUSE.spots, t = sp.find(function (x) { return x.name === 'Long table'; }), i = sp.find(function (x) { return x.name === 'Island'; });
+  i.seats = i.seats.concat(t.seats); })();   // a full island: eat at the long table
 const Q = new URLSearchParams(location.search);
 const tagEl = document.getElementById('tag'), stage = document.getElementById('stage'), clockEl = document.getElementById('clock');
 function setTag(t) { tagEl.textContent = t; }
@@ -276,23 +321,35 @@ function makeMatcher(house) {
     for (const g of WORDS) if (g.has.some(function (w) { return t.indexOf(w) >= 0; })) { const r = byWords(g.room); if (r) return r; }
     return null;
   }
-  // A spot (dog bowls, cat food) whose words are all in the chore -> that spot, else null
+  // A spot (dog bowls, cat food, the island, the long table, the trash) that fits the chore or status -> it, else null
   function spotOf(person) {
-    const cur = person.current || {}; if (cur.kind !== 'chore') return null;
-    const t = norm(cur.chore + ' ' + (cur.room || '')), word = function (w) { return new RegExp('\\b' + w + 's?\\b').test(t); };   // whole words: not "vacation"
+    const cur = person.current || {}; if (cur.kind !== 'chore' && cur.kind !== 'status') return null;
+    const t = loose(cur.chore + ' ' + (cur.room || '')), word = function (w) { return new RegExp('\\b' + loose(w) + 's?\\b').test(t); };   // whole words: not "vacation"
     return (house.spots || []).filter(function (s) {
-      return named(s.room) && s.all.every(word) && !(s.not || []).some(word);
+      return named(s.room) && (s.all || []).every(word) && (!s.any || s.any.some(word)) && !(s.not || []).some(word);
     })[0] || null;
+  }
+  // A room named inside the words ("Switch in the boys' room", "TV in the corner room"): the longest name or alias, 5+ letters
+  function roomIn(text) {
+    const t = ' ' + loose(text).replace(/[^a-z0-9 ]/g, ' ') + ' '; let best = null, len = 0;
+    for (const r of rooms) for (const n of [r.name].concat(r.aliases || [])) {
+      const k = loose(n).replace(/[^a-z0-9 ]/g, ' ');
+      if (k.length >= 5 && k.length > len && t.indexOf(' ' + k + ' ') >= 0) { best = r; len = k.length; }
+    }
+    return best && named(best.name);
   }
   const living = function () { return byWords(['living', 'family room', 'den']) || rooms.filter(function (r) { return !r.outdoor; })[0] || rooms[0]; };
   function statusRoom(text, person, kidIdx) {
     const t = norm(text);
     if (/bike|outside|yard|scooter|ball/.test(t)) return byWords(['outside', 'yard', 'garden']) || living();
+    if (isBath(t)) return match(t, person, kidIdx) || living();   // their own bathroom; before "show" (shower)
+    const said = roomIn(t); if (said) return said;                   // "Switch in the boys' room"
+    if (/\bread|\bbook/.test(t)) return home(person, kidIdx) || living();   // reading: in their own room
     if (/my room|bed ?room/.test(t)) {   // "TV in my room": their bedroom, if it has a TV; if not, the living room
       const h = home(person, kidIdx);
-      return h && (h.tv || !/youtube|game|tv|movie|show/.test(t)) ? h : living();
+      return h && (h.tv || !/youtube|game|tv|movie|show|switch|nintendo/.test(t)) ? h : living();
     }
-    if (/youtube|game|tv|movie|show/.test(t)) return living();
+    if (/youtube|game|tv|movie|show|switch|nintendo/.test(t)) return living();   // a Switch with no room named: the living room (they like it best)
     if (/eat|snack|lunch|dinner|breakfast/.test(t)) return byWords(['kitchen', 'dining']) || living();
     return named(t) || living();
   }
@@ -306,7 +363,7 @@ function makeMatcher(house) {
     else if (person.role === 'parent') r = parentIdx % 2 === 0 ? (byWords(['kitchen']) || living()) : living();
     return r || living();
   }
-  roomFor.spot = spotOf;
+  roomFor.spot = spotOf; roomFor.home = home;
   return roomFor;
 }
 
@@ -386,7 +443,7 @@ function addProps(r) {
     box(r.w - 2, 1.6, 2.6, white, cx, .8, z0 + 1.6); box(r.w - 2.8, .2, 1.8, M(0x7fb6c9), cx, 1.62, z0 + 1.6);
     box(1.6, 1.4, 1.4, white, x0 + r.w - 1.4, .7, z0 + r.d - 3);
   } else if (/kitchen/.test(n)) {
-    box(r.w - 2, 3, 2.2, M(0xb07a45), cx, 1.5, z0 + 1.4);   // the island, on the living-room side (no dining table) box(r.w - 2, .2, 2.4, M(0xe9e2d0), cx, 3.05, z0 + 1.4);
+    box(r.w - 2, 3, 2.2, M(0xb07a45), cx, 1.5, z0 + 1.4); box(r.w - 2, .2, 2.4, M(0xe9e2d0), cx, 3.05, z0 + 1.4);   // a counter
     box(2.6, 6, 2.4, white, x0 + r.w - 2, 3, z0 + 4.4);                         // fridge
   } else if (/living|family room|den/.test(n)) {
     const rug = new THREE.Mesh(new THREE.PlaneGeometry(r.w * .5, r.d * .4), M(0xa4492f)); rug.rotation.x = -Math.PI / 2; rug.position.set(cx, .05, z0 + r.d * .5); rug.receiveShadow = true; scene.add(rug);
@@ -462,7 +519,11 @@ function buildHouse(h) {
   for (const sp of h.spots || []) for (const b of sp.bowls || []) {   // little food bowls
     const m = new THREE.Mesh(new THREE.CylinderGeometry(.45, .35, .3, 14), M(/cat/i.test(sp.name) ? 0x6a8fb0 : 0xb04a3a)); m.position.set(b[0], .15, b[1]); scene.add(m);
   }
-  for (const e of h.extras || []) box(e.w, e.h || .4, e.d, M(e.color || '#b9ae9c'), e.x + e.w / 2, (e.h || .4) / 2, e.z + e.d / 2);
+  for (const e of h.extras || []) {
+    const eh = e.h || .4, y = (e.y || 0) + eh / 2;
+    if (e.round) { const c = new THREE.Mesh(new THREE.CylinderGeometry(e.w / 2, e.w / 2 * .9, eh, 16), M(e.color || '#555')); c.position.set(e.x, y, e.z); c.castShadow = true; scene.add(c); }
+    else box(e.w, eh, e.d, M(e.color || '#b9ae9c'), e.x + e.w / 2, y, e.z + e.d / 2);
+  }
   // door graph: which rooms each door joins
   const touches = function (r, d) {
     return ((onLine(d.z, r.z) || onLine(d.z, r.z + r.d)) && d.x > r.x && d.x < r.x + r.w) ||
@@ -537,6 +598,95 @@ function makePerson(info) {
 }
 function removePerson(p) { scene.remove(p.g); p.el.remove(); people.delete(p.id); }
 
+/* ---------------- pets (King 12-18): two dogs and a cat wander; a dog can be inside or outside ---------------- */
+const pets = new Map(), PET_KEY = 'fh.map.pets';
+const DEFAULT_PETS = [{ name: 'Dog 1', kind: 'dog' }, { name: 'Dog 2', kind: 'dog' }, { name: 'Cat', kind: 'cat' }];
+function petOver() { try { return JSON.parse(localStorage.getItem(PET_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function setPetOver(o) { try { localStorage.setItem(PET_KEY, JSON.stringify(o)); } catch (e) {} }
+// The hub's pets (Settings: dogs, cats) or the sample ones; a tap saved only on this TV wins until the hub has it
+function petList(state) {
+  const list = state && Array.isArray(state.pets) ? state.pets : DEFAULT_PETS, over = petOver();   // an older script has no pets: the sample ones
+  return list.slice(0, 8).map(function (a) {
+    const name = String(a.name || '').slice(0, 30), dog = a.kind !== 'cat';
+    return { name: name, kind: dog ? 'dog' : 'cat', outside: dog && (name in over ? !!over[name] : !!a.outside) };
+  }).filter(function (a) { return a.name; });
+}
+const petRooms = function (out) {
+  return H.rooms.filter(function (r) { return out ? isOutdoor(r) : !isOutdoor(r) && !/closet|furnace|water heater|storage/.test(norm(r.name)); });
+};
+function randIn(r) { const px = Math.min(1.5, r.w / 2 - .2), pz = Math.min(1.5, r.d / 2 - .2); return { x: rnd(r.x + px, r.x + r.w - px), z: rnd(r.z + pz, r.z + r.d - pz) }; }
+function bigRoom(list) {   // a room picked at random, bigger rooms more often
+  const tot = list.reduce(function (a, r) { return a + r.w * r.d; }, 0); let k = Math.random() * tot;
+  for (const r of list) { k -= r.w * r.d; if (k <= 0) return r; }
+  return list[0];
+}
+function makePet(a) {
+  const dog = a.kind === 'dog', h = hash(a.name), g = new THREE.Group();
+  const fur = M(dog ? [0x8b5a2b, 0x2b2b2b, 0xd9a95b, 0xf2eee6][h % 4] : [0x9a9a9a, 0xd98a3a, 0x3a3a3a][h % 3]), dark = M(0x1c1410);
+  const part = function (w, hh, d, mat, x, y, z, parent) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), mat); m.position.set(x, y, z); m.castShadow = true; (parent || g).add(m); return m; };
+  const L = dog ? { bw: .8, bh: .7, bd: 1.7, leg: .7, head: .62 } : { bw: .5, bh: .45, bd: 1.1, leg: .45, head: .46 };
+  part(L.bw, L.bh, L.bd, fur, 0, L.leg + L.bh / 2, 0);
+  const head = part(L.head, L.head, L.head, fur, 0, L.leg + L.bh + L.head * .3, -L.bd / 2 - L.head * .3);
+  if (dog) { part(.34, .28, .4, fur, 0, -.12, -.4, head); part(.14, .3, .14, dark, -.22, .38, 0, head); part(.14, .3, .14, dark, .22, .38, 0, head); }
+  else { part(.12, .2, .08, fur, -.14, .3, 0, head); part(.12, .2, .08, fur, .14, .3, 0, head); }
+  for (const ex of [-.12, .12]) part(.07, .08, .02, dark, ex * (dog ? 1.2 : 1), .06, -L.head / 2 - .01, head);
+  const legs = [];
+  for (const lx of [-1, 1]) for (const lz of [-1, 1]) {
+    const lg = new THREE.Group(); lg.position.set(lx * (L.bw / 2 - .12), L.leg, lz * (L.bd / 2 - .2)); g.add(lg);
+    part(.18, L.leg, .18, fur, 0, -L.leg / 2, 0, lg); legs.push(lg);
+  }
+  const tail = new THREE.Group(); tail.position.set(0, L.leg + L.bh * .8, L.bd / 2); g.add(tail);
+  part(.12, dog ? .6 : .9, .12, fur, 0, dog ? .25 : .4, .08, tail); tail.rotation.x = dog ? .7 : .25;
+  g.scale.setScalar(dog ? 1.25 : 1.1); scene.add(g);
+  const el = document.createElement('div'); el.className = 'pet'; el.textContent = (dog ? '\u{1F436} ' : '\u{1F431} ') + a.name; stage.appendChild(el);
+  return { id: 'pet:' + a.name, name: a.name, kind: a.kind, g: g, legs: legs, tail: tail, el: el, head: (L.leg + L.bh + L.head) * (dog ? 1.25 : 1.1) + .4,
+           path: [], speed: 3, timer: rnd(1, 5), phase: Math.random() * 6, room: null, outside: false, pause: 0 };
+}
+function sendPet(a) {   // to a room it may be in now: anywhere indoors but the closets; a dog that's out stays in the yard
+  const r = bigRoom(petRooms(a.outside)); if (!r) return;
+  a.room = r.name; routeTo(a, r, randIn(r)); a.speed = a.kind === 'dog' ? 5 : 3.5;
+}
+function renderPets(state) {
+  const list = petList(state), seen = {};
+  for (const info of list) {
+    let a = pets.get(info.name); seen[info.name] = true;
+    if (!a || a.kind !== info.kind) {
+      if (a) { scene.remove(a.g); a.el.remove(); }
+      a = makePet(info); pets.set(info.name, a); a.outside = info.outside;
+      const r = bigRoom(petRooms(a.outside)), pt = randIn(r); a.room = r.name; a.g.position.set(pt.x, 0, pt.z); a.g.rotation.y = rnd(0, 6);
+    } else if (a.outside !== info.outside) { a.outside = info.outside; sendPet(a); }
+  }
+  for (const a of Array.from(pets.values())) if (!seen[a.name]) { scene.remove(a.g); a.el.remove(); pets.delete(a.name); }
+}
+function stepPet(a, dt, t) {
+  const pos = a.g.position; let moving = false;
+  if (a.path.length) {
+    const w = a.path[0], dx = w.x - pos.x, dz = w.z - pos.z, d = Math.hypot(dx, dz), sp = a.speed * dt;
+    if (d <= sp) { pos.x = w.x; pos.z = w.z; a.path.shift(); }
+    else { pos.x += dx / d * sp; pos.z += dz / d * sp; moving = true;
+      const want = Math.atan2(-dx, -dz); let diff = want - a.g.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); a.g.rotation.y += diff * Math.min(1, dt * 8); }
+    if (!a.path.length) a.timer = rnd(3, a.kind === 'cat' ? 14 : 9);   // the cat naps longer
+  } else if ((a.timer -= dt) <= 0) {
+    if (Math.random() < .4) sendPet(a);   // off to another room
+    else { const r = H.rooms.find(function (q) { return q.name === a.room && pointIn(q, pos); }) || H.rooms.find(function (q) { return q.name === a.room; });
+      if (r) { a.path = [randIn(r)]; a.speed = a.kind === 'dog' ? 3 : 2; } }
+    a.timer = rnd(3, 8);
+  }
+  const sw = moving ? Math.sin(t * (a.speed > 3 ? 12 : 8) + a.phase) * .7 : 0;
+  a.legs.forEach(function (lg, i) { lg.rotation.x = i === 0 || i === 3 ? sw : -sw; });
+  a.tail.rotation.z = a.kind === 'dog' ? Math.sin(t * 9 + a.phase) * .5 : Math.sin(t * 1.5 + a.phase) * .3;   // the wag
+}
+const pointIn = function (r, p) { return p.x >= r.x && p.x <= r.x + r.w && p.z >= r.z && p.z <= r.z + r.d; };
+function togglePet(name, out) {   // a tap on the TV: say it at once, then tell the hub
+  const o = petOver(); o[name] = out; setPetOver(o);
+  if (lastState) { renderList(lastState); if (built) renderPets(lastState); }
+  if (lastSource === 'demo' || !window.FH.url()) return;
+  window.FH.post({ fh: 'pet', name: name, where: out ? 'outside' : 'inside' }).then(function (s) {
+    if (s && s.ok && s.people) { const q = petOver(); delete q[name]; setPetOver(q); lastSource = 'live'; renderMap(s); setTag('Saved · ' + hhmm(new Date())); }
+    else setTag('\u26a0 Saved on this TV only: ' + ((s && s.error) || 'the hub said no'));
+  }, function () { setTag('\u26a0 No connection: saved on this TV only'); });
+}
+
 function spotIn(r, me) {   // a free standing place in a room, clear of furniture strips and of other people's spots
   const pad = 2.2, top = r.z + Math.min(r.d * .4, 7), bot = r.z + r.d - Math.min(3.6, r.d * .3);
   const zA = Math.min(top, (r.z + r.z + r.d) / 2), zB = Math.max(bot, zA + .1);
@@ -561,8 +711,14 @@ function inside(d, r) {   // a point just inside room r next to door d
   if (onLine(d.x, r.x)) return { x: r.x + k, z: d.z };
   return { x: r.x + r.w - k, z: d.z };
 }
-function routeTo(p, r, spot) {   // through the doors (fewest doors), else straight
+function routeTo(p, r, spot, via) {   // through the doors (fewest doors), else straight; via = a stop on the way (the kitchen trash)
   const pos = p.g.position, from = roomAt(pos.x, pos.z) || H.rooms.filter(function (q) { return q.name === p.room; })[0];
+  let pts = [];
+  if (via) { const vr = roomAt(via.x, via.z) || from; pts = legs(from, vr).concat([{ x: via.x, z: via.z, wait: via.wait || 0 }], legs(vr, r)); }
+  else pts = legs(from, r);
+  pts.push(spot); p.path = pts; p.speed = WALK;
+}
+function legs(from, r) {
   const pts = [];
   if (from && from !== r && H.links.length) {
     const prev = new Map([[from, null]]), queue = [from];
@@ -576,34 +732,101 @@ function routeTo(p, r, spot) {   // through the doors (fewest doors), else strai
       for (const hp of hops) { pts.push(inside(hp.d, hp.a), { x: hp.d.x, z: hp.d.z }, inside(hp.d, hp.b)); }
     }
   }
-  pts.push(spot); p.path = pts; p.speed = WALK;
+  return pts;
 }
+// A picture for each thing a person can be doing, so a child who can't read yet can find it (King 12-18)
+const ICONS = [
+  [/switch|nintendo/, '\u{1F3AE}'], [/\beat|breakfast|lunch|dinner|snack|meal/, '\u{1F37D}\uFE0F'], [/\bread|\bbook/, '\u{1F4D6}'],
+  [/\barts?\b|craft|draw|color/, '\u{1F3A8}'], [/computer|laptop/, '\u{1F4BB}'], [/homework|school/, '\u{1F4DD}'], [/youtube/, '\u{1F4F1}'],
+  [/bath|shower/, '\u{1F6C1}'], [/\btv\b|movie|\bshow\b|watch/, '\u{1F4FA}'], [/bike|scooter/, '\u{1F6B2}'], [/outside|yard/, '\u{1F333}'],
+  [/rest|nap|sleep/, '\u{1F634}'], [/trash|garbage|liner/, '\u{1F5D1}\uFE0F'], [/\bdogs?\b/, '\u{1F436}'], [/\bcats?\b/, '\u{1F431}'],
+  [/teeth|brush/, '\u{1FAA5}'], [/laundry|towel|fold/, '\u{1F9FA}'], [/\bbed\b/, '\u{1F6CF}\uFE0F'], [/clean|sweep|vacuum|wipe|dish|mop/, '\u{1F9FD}']
+];
+const ROOM_ICONS = [[/living/, '\u{1F6CB}\uFE0F'], [/boys/, '\u{1F7E6}'], [/corner/, '\u{1F7E8}'], [/pink/, '\u{1FA77}']];   // the room's floor color
+function iconFor(text) {
+  const t = norm(text).replace(/[’']/g, ''), hit = ICONS.find(function (x) { return x[0].test(t); });
+  let ic = hit ? hit[1] : '';
+  if (ic && /switch|nintendo|\btv\b/.test(t)) { const rm = ROOM_ICONS.find(function (x) { return x[0].test(t); }); if (rm) ic += rm[1]; }
+  return ic;
+}
+window.iconFor = iconFor;
 function setLabel(p, info) {
   p.nm.textContent = (info.emoji ? info.emoji + ' ' : '') + (info.name || info.id);
   p.nm.style.borderColor = info.color || '#888';
-  p.cap.textContent = (info.current && info.current.chore) || '';
+  const cur = info.current || {}, ic = cur.kind === 'status' ? iconFor(cur.chore) : '';
+  p.cap.textContent = cur.chore ? (ic ? ic + ' ' : '') + cur.chore : '';
 }
-let lastSource = 'none', lastPeople = [];
+let lastSource = 'none', lastPeople = [], lastState = null;
 /* ---------------- the list (top right) and the music (bottom left) ---------------- */
 const okColor = function (c) { return /^#[0-9a-f]{3,8}$/i.test(String(c || '')) ? c : '#888'; };
-function renderList(ppl) {
-  const rows = document.getElementById('rows');
+function renderList(state) {
+  const ppl = state.people || [], rows = document.getElementById('rows');
   while (rows.children.length > 1) rows.removeChild(rows.lastChild);
   const kids = ppl.filter(function (p) { return p.role !== 'parent'; }), pars = ppl.filter(function (p) { return p.role === 'parent'; });
   for (const p of kids.concat(pars)) {
     const cur = p.current || {}, kind = cur.kind || 'free', row = document.createElement('div'), nm = document.createElement('span'),
           dot = document.createElement('span'), doing = document.createElement('span');
     row.className = 'row'; nm.className = 'nm'; dot.className = 'dot'; dot.style.background = okColor(p.color); doing.className = 'doing';
+    doing.dataset.id = p.id; doing.setAttribute('role', 'button'); doing.tabIndex = 0;   // tap: pick what you're doing
     nm.appendChild(dot); nm.appendChild(document.createTextNode((p.emoji ? p.emoji + ' ' : '') + (p.name || p.id)));
     if (kind === 'chore') {
-      doing.textContent = '\u{1F9F9} ' + (cur.chore || '');
+      doing.textContent = (iconFor(cur.chore) || '\u{1F9F9}') + ' ' + (cur.chore || '');
       if (cur.room) { const sm = document.createElement('small'); sm.textContent = '\u00b7 ' + cur.room; doing.appendChild(sm); }
-    } else if (kind === 'status') doing.textContent = '\u{1F4AC} ' + (cur.chore || '');
+    } else if (kind === 'status') doing.textContent = (iconFor(cur.chore) || '\u{1F4AC}') + ' ' + (cur.chore || '');
     else if (p.role === 'parent') doing.textContent = '\u2014';   // nothing set: a dash, so the row doesn't look broken
     else { doing.textContent = '\u2728 ' + (cur.chore || 'Chores done'); doing.classList.add('done'); }
     row.appendChild(nm); row.appendChild(doing); rows.appendChild(row);
   }
+  const box = document.getElementById('pets'); box.innerHTML = '';   // the pets: tap a dog to say it went out or came in
+  for (const a of petList(state)) {
+    const b = document.createElement('button'); b.className = 'petbtn' + (a.outside ? ' out' : ''); b.dataset.pet = a.name;
+    b.textContent = (a.kind === 'dog' ? '\u{1F436} ' : '\u{1F431} ') + a.name + ' \u00b7 ' + (a.outside ? '\u{1F333} Outside' : '\u{1F3E0} Inside');
+    if (a.kind !== 'dog') b.disabled = true;   // the cat is always in
+    box.appendChild(b);
+  }
 }
+/* ---------------- the picker: tap "Doing now" next to a name ---------------- */
+const DEFAULT_STATUSES = ['Eating', 'Reading', 'Arts and crafts', 'On the computer', 'Homework', 'Switch in the living room', "Switch in the boys' room",
+  'Switch in the corner room', 'Watching TV', 'TV in my room', 'YouTube', 'Bath or shower', 'Riding my bike', 'Outside', 'Resting'];
+let pickFor = null;
+function openPicker(id) {
+  const me = (lastPeople || []).find(function (p) { return p.id === id; }); if (!me) return;
+  pickFor = id;
+  const list = (lastState && lastState.settings && Array.isArray(lastState.settings.statuses) && lastState.settings.statuses.filter(String).length ?
+    lastState.settings.statuses : DEFAULT_STATUSES).map(String).filter(function (x) { return x.trim(); }).slice(0, 30);
+  document.getElementById('pkWho').textContent = (me.emoji ? me.emoji + ' ' : '') + (me.name || me.id) + ': what are you doing?';
+  const grid = document.getElementById('pkGrid'); grid.innerHTML = '';
+  const add = function (text, ic, label) {
+    const b = document.createElement('button'); b.className = 'opt' + ((me.doing || '') === text && (text || !me.doing) ? ' now' : ''); b.dataset.text = text;
+    const e = document.createElement('span'); e.className = 'em'; e.textContent = ic; const l = document.createElement('span'); l.textContent = label;
+    b.appendChild(e); b.appendChild(l); grid.appendChild(b);
+  };
+  for (const t of list) add(t, iconFor(t) || '\u{1F4AC}', t);
+  add('', '\u{1F3E0}', 'Just around the house');   // clears it: they wander again
+  document.getElementById('picker').classList.add('on');
+}
+function closePicker() { pickFor = null; document.getElementById('picker').classList.remove('on'); }
+function pick(text) {
+  const id = pickFor; closePicker(); if (!id) return;
+  if (lastSource === 'demo') { demoPicks[id] = text; renderMap(demoState(demoTick)); return; }
+  setTag('Saving\u2026');
+  window.FH.post({ fh: 'status', person: id, text: text }).then(function (s) {
+    if (!(s && s.ok && s.people)) { setTag('\u26a0 Not saved: ' + ((s && s.error) || 'the hub said no')); return; }
+    lastSource = 'live'; renderMap(s);
+    const me = s.people.find(function (p) { return p.id === id; });
+    setTag(text && me && me.current && me.current.kind === 'chore' ? 'Saved \u00b7 it shows once the chores are done' : 'Saved \u00b7 ' + hhmm(new Date()));
+  }, function () { setTag('\u26a0 No connection: not saved'); });
+}
+document.getElementById('rows').addEventListener('click', function (e) { const c = e.target.closest('.doing[data-id]'); if (c) openPicker(c.dataset.id); });
+document.getElementById('rows').addEventListener('keydown', function (e) { const c = e.target.closest('.doing[data-id]'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPicker(c.dataset.id); } });
+document.getElementById('pets').addEventListener('click', function (e) {
+  const b = e.target.closest('.petbtn'); if (!b || b.disabled) return;
+  const a = petList(lastState).find(function (x) { return x.name === b.dataset.pet; }); if (a) togglePet(a.name, !a.outside);
+});
+document.getElementById('pkGrid').addEventListener('click', function (e) { const b = e.target.closest('.opt'); if (b) pick(b.dataset.text); });
+document.getElementById('pkX').addEventListener('click', closePicker);
+document.getElementById('picker').addEventListener('click', function (e) { if (e.target.id === 'picker') closePicker(); });
+addEventListener('keydown', function (e) { if (e.key === 'Escape') closePicker(); });
 // A YouTube link (watch, youtu.be, shorts, live, embed, playlist) -> a safe embed address, or ''. Same as tv.html
 // and parents.html: only an 11-character video id and a playlist id are taken from it.
 function musicEmbed(link) {
@@ -636,53 +859,87 @@ function updateMusic(state) {
   box.appendChild(f); panel.classList.add('on');
   if (B) fitCamera();
 }
+// A place for p at spot `at` in room r: the spot's point, its first free seat, else anywhere free in the room
+function place(p, at, r) {
+  if (!at) return spotIn(r, p);
+  if (at.seats) {
+    for (const st of at.seats) if (!Array.from(people.values()).some(function (q) { return q !== p && q.spot && Math.abs(q.spot.x - st[0]) < .01 && Math.abs(q.spot.z - st[1]) < .01; }))
+      return { x: st[0], z: st[1] };
+    return spotIn(r, p);
+  }
+  return { x: at.x, z: at.z };
+}
+const isFree = function (info) { const k = (info.current || {}).kind; return !k || k === 'free'; };
 function renderMap(state) {
   if (!state || !state.people) return;
-  lastPeople = state.people;
-  renderList(state.people); updateMusic(state);
+  lastPeople = state.people; lastState = state;
+  renderList(state); updateMusic(state);
   if (!built) return;
   const seen = {};
   let kidIdx = 0, parIdx = 0;
   for (const info of state.people) {
-    const isKid = info.role !== 'parent';
-    const r = roomFor(info, isKid ? kidIdx : -1, isKid ? -1 : parIdx);
+    const isKid = info.role !== 'parent', ki = isKid ? kidIdx : -1;
+    const r = roomFor(info, ki, isKid ? -1 : parIdx);
     if (isKid) kidIdx++; else parIdx++;
     seen[info.id] = true;
-    const at = roomFor.spot(info), key = r.name + (at ? '@' + at.name : '');   // a spot = one place in the room (dog bowls)
-    const place = function (p) { return at ? { x: at.x, z: at.z } : spotIn(r, p); };
+    const at = roomFor.spot(info), free = !at && isFree(info);
+    const key = free ? 'roam' : r.name + (at ? '@' + at.name : '');   // a spot = one place in the room (dog bowls); 'roam' = nothing set
+    const tr = at && isFinite(at.x) ? roomAt(at.x, at.z) || r : r;     // the part of the room the spot is in (the side yard)
     let p = people.get(info.id);
     if (!p) {
-      p = makePerson(info); p.room = r.name; p.key = key; p.fixed = !!at; p.spot = place(p);
+      p = makePerson(info); p.room = r.name; p.key = key; p.fixed = !!at; p.spot = place(p, at, tr); p.roamAt = rnd(20, 40);
       p.g.position.set(p.spot.x, 0, p.spot.z); p.g.rotation.y = Math.PI;   // first sight: already there, facing us
     } else if (p.key !== key) {
-      p.room = r.name; p.key = key; p.fixed = !!at; p.spot = place(p); routeTo(p, r, p.spot);
+      p.key = key;
+      if (free) { p.fixed = false; p.roamAt = rnd(6, 15); }   // just finished: stay put a little, then wander
+      else { p.room = r.name; p.fixed = !!at; p.spot = place(p, at, tr); routeTo(p, tr, p.spot, at && at.via); }
     }
+    p.roam = free; p.kidIdx = ki;
     if (info.color && p.info.color !== info.color) { p.shirt.color.set(info.color); p.ring.material.color.set(info.color); }
     p.info = info; setLabel(p, info);
   }
   for (const p of Array.from(people.values())) if (!seen[p.id]) removePerson(p);
+  renderPets(state);
+}
+// Where a person with nothing set wanders next (King 12-18): the living room, the kitchen, or their own room
+function roamPick(p) {
+  const pick = [], add = function (r, n) { if (r) for (let i = 0; i < n; i++) pick.push(r); };
+  add(H.rooms.find(function (r) { return /living/.test(norm(r.name)); }), 3);
+  add(H.rooms.find(function (r) { return /kitchen/.test(norm(r.name)); }), 2);
+  add(roomFor.home(p.info, p.kidIdx), 2);
+  return pick.length ? pick[Math.floor(Math.random() * pick.length)] : null;
 }
 window.renderMap = renderMap;
 window.__mapDebug = function () {
   return { built: built, source: lastSource, rooms: H ? H.rooms.map(function (r) { return r.name; }) : [],
     people: Array.from(people.values()).map(function (p) {
-      return { id: p.id, name: p.info.name, room: p.room, key: p.key, caption: p.cap.textContent, walking: p.path.length > 0,
-               x: +p.g.position.x.toFixed(2), z: +p.g.position.z.toFixed(2), inRoom: (roomAt(p.g.position.x, p.g.position.z) || {}).name || '' };
+      return { id: p.id, name: p.info.name, room: p.room, key: p.key, caption: p.cap.textContent, walking: p.path.length > 0 || p.pause > 0,
+               x: +p.g.position.x.toFixed(2), z: +p.g.position.z.toFixed(2), inRoom: (roomAt(p.g.position.x, p.g.position.z) || {}).name || '',
+               roam: !!p.roam, stopped: !!p.stopped, spot: p.spot };
+    }),
+    pets: Array.from(pets.values()).map(function (a) {
+      return { name: a.name, kind: a.kind, outside: a.outside, x: +a.g.position.x.toFixed(2), z: +a.g.position.z.toFixed(2),
+               inRoom: (roomAt(a.g.position.x, a.g.position.z) || {}).name || '', walking: a.path.length > 0 };
     }) };
 };
 
 function step(p, dt, t) {
   const pos = p.g.position;
   let moving = false;
-  if (p.path.length) {
+  if (p.pause > 0) p.pause -= dt;   // a stop on the way (grabbing the kitchen trash bag)
+  else if (p.path.length) {
     const w = p.path[0], dx = w.x - pos.x, dz = w.z - pos.z, d = Math.hypot(dx, dz), sp = p.speed * dt;
-    if (d <= sp) { pos.x = w.x; pos.z = w.z; p.path.shift(); }
+    if (d <= sp) { pos.x = w.x; pos.z = w.z; p.path.shift(); if (w.wait) { p.pause = w.wait; p.stopped = true; } }
     else { pos.x += dx / d * sp; pos.z += dz / d * sp; moving = true;
       const want = Math.atan2(-dx, -dz); let diff = want - p.g.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); p.g.rotation.y += diff * Math.min(1, dt * 10); }
     if (!p.path.length) { p.timer = rnd(4, 9); }
   } else {
     let diff = Math.PI - p.g.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); p.g.rotation.y += diff * Math.min(1, dt * 3);   // turn to face the room
-    if (!p.fixed && (p.timer -= dt) <= 0) {   // idle wander (not while at a spot like the dog bowls): a short stroll inside the same room
+    if (p.roam && (p.roamAt -= dt) <= 0) {   // nothing set: now and then, walk to another room
+      p.roamAt = rnd(25, 50);
+      const r = roamPick(p);
+      if (r) { p.room = r.name; p.spot = spotIn(r, p); routeTo(p, r, p.spot); p.speed = 4.5; }
+    } else if (!p.fixed && (p.timer -= dt) <= 0) {   // idle wander (not while at a spot like the dog bowls): a short stroll inside the same room
       const r = H.rooms.filter(function (q) { return q.name === p.room; })[0];
       if (r) { const s = spotIn(r, p), k = Math.min(1, 3.5 / Math.max(.1, Math.hypot(s.x - p.spot.x, s.z - p.spot.z)));
         const n = { x: p.spot.x + (s.x - p.spot.x) * k, z: p.spot.z + (s.z - p.spot.z) * k };
@@ -713,10 +970,14 @@ function placeLabels() {
     if (!bumped) break;
   }
   for (const b of boxes) { b.p.el.style.left = b.x.toFixed(1) + 'px'; b.p.el.style.top = Math.max(b.h, b.y).toFixed(1) + 'px'; }
+  for (const a of pets.values()) {
+    v.set(a.g.position.x, a.head, a.g.position.z).project(camera);
+    a.el.style.left = ((v.x + 1) / 2 * W).toFixed(1) + 'px'; a.el.style.top = ((1 - v.y) / 2 * Hh).toFixed(1) + 'px';
+  }
 }
 function frame() {
   let left = Math.min(1, clock.getDelta());   // a slow frame catches up in small steps, so walking keeps real time
-  while (left > 0) { const dt = Math.min(.05, left); left -= dt; T += dt; if (built) for (const p of people.values()) step(p, dt, T); }
+  while (left > 0) { const dt = Math.min(.05, left); left -= dt; T += dt; if (built) { for (const p of people.values()) step(p, dt, T); for (const a of pets.values()) stepPet(a, dt, T); } }
   renderer.render(scene, camera);
   placeLabels();
   requestAnimationFrame(frame);
@@ -739,16 +1000,19 @@ function offline(why) {
   if (s && s.people) { lastSource = 'offline'; renderMap(s); setTag('Offline · showing the last update' + (s.day ? ' (' + s.day + ')' : '')); }
   else setTag(window.FH.url() ? '⚠ Can\'t reach the Family Hub; retrying' : 'No hub link yet: open map.html?hub=<link>');
 }
-function demoState(tick) {   // made-up family for ?demo=1 (no hub needed)
+let demoTick = 0; const demoPicks = {};
+function demoState(tick) {   // made-up family for ?demo=1 (no hub needed); a pick on the TV holds for that person
   const chores = [['Make my bed', 'Bedroom'], ['Brush teeth', 'Bathroom'], ['Feed the dog', 'Kitchen'], ['Sweep', 'Garage'], ['Fold towels', 'Laundry']];
-  const sts = ['Riding my bike', 'YouTube', 'Reading', 'Eating'];
+  const sts = ['Riding my bike', 'Switch in the living room', 'Reading', 'Eating'];
   const ppl = [['Parent One', 'parent', '#c0392b'], ['Parent Two', 'parent', '#2c3e9b'], ['Kid A', 'kid', '#27ae60'], ['Kid B', 'kid', '#8e44ad'],
                ['Kid C', 'kid', '#e67e22'], ['Kid D', 'kid', '#16a085'], ['Kid E', 'kid', '#d35400']];
   return { ok: true, day: 'demo', people: ppl.map(function (x, i) {
-    const k = (tick + i) % 8, cur = x[1] === 'parent' ? { chore: '', room: '', kind: 'free' } :
+    const k = (tick + i) % 8; let cur = x[1] === 'parent' ? { chore: '', room: '', kind: 'free' } :
       k < 5 ? { chore: chores[k][0], room: chores[k][1], kind: 'chore' } : k < 7 ? { chore: sts[(i + k) % 4], room: '', kind: 'status' } : { chore: 'Chores done', room: '', kind: 'free' };
-    return { id: 'p-' + x[0].toLowerCase(), name: x[0], role: x[1], color: x[2], emoji: '', current: cur };
-  }) };
+    const id = 'p-' + x[0].toLowerCase();
+    if (id in demoPicks) cur = demoPicks[id] ? { chore: demoPicks[id], room: '', kind: 'status' } : { chore: '', room: '', kind: 'free' };
+    return { id: id, name: x[0], role: x[1], color: x[2], emoji: '', current: cur, doing: demoPicks[id] || '' };
+  }), pets: DEFAULT_PETS.map(function (a) { return { name: a.name, kind: a.kind, outside: false }; }) };
 }
 
 setInterval(function () { clockEl.textContent = new Date().toLocaleDateString([], { weekday: 'long' }) + ' · ' + hhmm(new Date()); }, 1000);
@@ -757,8 +1021,8 @@ requestAnimationFrame(frame);
 loadHouse().then(function (h) {
   buildHouse(h);
   if (Q.has('demo')) {
-    let tick = 0; lastSource = 'demo'; setTag('DEMO · made-up names');
-    renderMap(demoState(0)); setInterval(function () { renderMap(demoState(++tick)); }, 8000);
+    lastSource = 'demo'; setTag('DEMO · made-up names');
+    renderMap(demoState(0)); setInterval(function () { renderMap(demoState(++demoTick)); }, 8000);
     return;
   }
   const last = window.FH.last(); if (last && last.people) { lastSource = 'offline'; renderMap(last); }
