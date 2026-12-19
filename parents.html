@@ -41,6 +41,7 @@
   .item .name { font-weight: 700; }
   .item .chore { font-size: 18px; }
   .item .meta { color: #555; font-size: 16px; }
+  .item .doingpick { display: block; margin: 6px 0; font-size: 16px; color: #2d4a3e; }
   .item .btns { display: flex; gap: 8px; margin-top: 8px; }
   .item .btns button { flex: 1 1 0; }
   .coins { font-weight: 700; color: #8a6d00; white-space: nowrap; }
@@ -596,6 +597,7 @@
   var SKEY = 'fh.parentSession';   // sessionStorage only: {name, pin}
   var amounts = {}, notes = {}, give = {dir: 1, ref: '', who: ''}, idleTimer = null;
   var APPS = {'math-climb': 'Math Climb', 'family-pad': 'Letters', 'home-ar': 'Home AR quiz', 'jon-barry-tap': 'Jon Barry', 'hiders-underground': "Hider's Underground"};
+  function pickWins(s) { (s && s.people || []).forEach(function (p) { if (p && p.doing) p.current = {chore: p.doing, room: '', kind: 'status'}; }); return s; }   // a pick always wins (King 12-19), also with an older script
   var state = null, me = null, offline = false, postSeq = 0, lastPostAt = 0, settingsDirty = false, settingsFilled = false;
 
   function $(id) { return document.getElementById(id); }
@@ -632,7 +634,7 @@
   }
   function useState(s) {
     if (!s || !s.ok || !s.people) return;
-    state = s; render();
+    state = pickWins(s); render();
   }
   function load() {
     if (!FH.url()) { setOffline(true, 'No hub link. Open this page once with ?hub=<the Sheet link> at the end.'); return Promise.resolve(); }
@@ -814,7 +816,18 @@
       give.ref = ''; $('gWhy').value = ''; $('gCoins').value = '1'; setDir(1); renderGive();
     });
   }
+  // King 12-19: change what anyone is doing from here too. A pick shows on the TV at once, chores or not.
+  function doingPick(p) {
+    var lab = el('label', 'doingpick', 'Doing now'), sel = el('select');
+    var list = ((state && state.settings && state.settings.statuses) || []).map(String).filter(function (t) { return t.trim(); });
+    var opts = [''].concat(list); if (p.doing && opts.indexOf(p.doing) < 0) opts.push(p.doing);
+    opts.forEach(function (t) { var o = el('option', '', t || (p.role === 'kid' ? 'Nothing picked (TV shows chores)' : 'Nothing picked')); o.value = t; if (t === (p.doing || '')) o.selected = true; sel.appendChild(o); });
+    sel.setAttribute('data-doing', p.name);
+    sel.onchange = function () { sel.disabled = true; send({fh: 'status', person: p.id, text: sel.value}).then(function (s) { if (!s) sel.disabled = false; }); };
+    lab.appendChild(sel); return lab;
+  }
   function renderToday() {
+    if (document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-doing') !== null) return;   // don't redraw under an open pick
     var box = $('kidsList'); clear(box);
     var k = kids();
     if (!k.length) { box.appendChild(el('p', 'muted', 'No kids on the People tab yet.')); return; }
@@ -833,9 +846,15 @@
       var now = cur.kind === 'chore' ? 'Now: ' + cur.chore + (cur.room ? ' (' + cur.room + ')' : '') :
         cur.kind === 'status' ? 'Doing: ' + cur.chore : (cur.chore || 'Nothing on the list');
       it.appendChild(el('div', 'chore', now));
+      it.appendChild(doingPick(p));
       var waiting = (p.chores || []).filter(function (x) { return x.state === 'waiting'; }).length;
       it.appendChild(el('div', 'meta', (p.optionalOpen ? 'Extra chores: open' : 'Extra chores: not open yet') + (waiting ? ' · ' + waiting + ' waiting for you' : '')));
       box.appendChild(it);
+    });
+    parents().forEach(function (p) {   // the grown-ups too, so you can set yours from your phone
+      var it = el('div', 'item'), top = el('div', 'top'), who = el('span', 'name'), d = el('span', 'dot'); if (p.color) d.style.background = p.color;
+      who.appendChild(d); who.appendChild(document.createTextNode((p.emoji ? p.emoji + ' ' : '') + p.name)); top.appendChild(who); it.appendChild(top);
+      it.appendChild(doingPick(p)); box.appendChild(it);
     });
   }
   function choreById(id) { return (state.chores || []).filter(function (c) { return c.id === id; })[0]; }
@@ -1029,7 +1048,7 @@
   window.addEventListener('online', function () { load(); });
   window.addEventListener('offline', function () { setOffline(true, 'No connection.'); });
 
-  var last = FH.last(); if (last && last.ok) state = last;
+  var last = FH.last(); if (last && last.ok) state = pickWins(last);
   me = ss();
   if (me && me.name && me.pin) { enter(); idle(); } else { me = null; fillParents(); }
   load();

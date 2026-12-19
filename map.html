@@ -1102,7 +1102,11 @@ function renderList(state) {
     if (kind === 'chore') {
       doing.textContent = (iconFor(cur.chore) || '\u{1F9F9}') + ' ' + (cur.chore || '');
       if (cur.room) { const sm = document.createElement('small'); sm.textContent = '\u00b7 ' + cur.room; doing.appendChild(sm); }
-    } else if (kind === 'status') doing.textContent = (iconFor(cur.chore) || '\u{1F4AC}') + ' ' + (cur.chore || '');
+    } else if (kind === 'status') {
+      doing.textContent = (iconFor(cur.chore) || '\u{1F4AC}') + ' ' + (cur.chore || '');
+      const r = p.required || {}, left = (r.total || 0) - (r.done || 0);
+      if (p.role !== 'parent' && left > 0) { const sm = document.createElement('small'); sm.className = 'left'; sm.textContent = '\u00b7 ' + left + (left === 1 ? ' chore left' : ' chores left'); doing.appendChild(sm); }
+    }
     else if (p.role === 'parent') doing.textContent = '\u2014';   // nothing set: a dash, so the row doesn't look broken
     else { doing.textContent = '\u2728 ' + (cur.chore || 'Chores done'); doing.classList.add('done'); }
     row.appendChild(nm); row.appendChild(doing); rows.appendChild(row);
@@ -1144,7 +1148,7 @@ function pick(text) {
     if (!(s && s.ok && s.people)) { setTag('\u26a0 Not saved: ' + ((s && s.error) || 'the hub said no')); return; }
     lastSource = 'live'; renderMap(s);
     const me = s.people.find(function (p) { return p.id === id; });
-    setTag(text && me && me.current && me.current.kind === 'chore' ? 'Saved \u00b7 it shows once the chores are done' : 'Saved \u00b7 ' + hhmm(new Date()));
+    setTag('Saved \u00b7 ' + hhmm(new Date()));
   }, function () { setTag('\u26a0 No connection: not saved'); });
 }
 document.getElementById('rows').addEventListener('click', function (e) { const c = e.target.closest('.doing[data-id]'); if (c) openPicker(c.dataset.id); });
@@ -1200,7 +1204,9 @@ function place(p, at, r) {
   return { x: at.x, z: at.z };
 }
 const isFree = function (info) { const k = (info.current || {}).kind; return !k || k === 'free'; };
+function pickWins(s) { (s && s.people || []).forEach(function (p) { if (p && p.doing) p.current = {chore: p.doing, room: '', kind: 'status'}; }); return s; }   // a pick always wins (King 12-19), also with an older script
 function renderMap(state) {
+  pickWins(state);
   if (!state || !state.people) return;
   lastPeople = state.people; lastState = state;
   renderList(state); updateMusic(state);

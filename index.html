@@ -636,9 +636,7 @@ h2 { font-size: 26px; margin: 22px 0 10px; color: #2d4a3e; }
     var wait = req.some(function (c) { return c.state === 'waiting'; });
     $('prog').textContent = total ? (done >= total ? (wait ? 'All my chores are in. Mom or Dad will check them.' : 'All my chores are done!') : done + ' of ' + total + ' done') : '';
     show('choresBox', m.role === 'kid' && m.chores.length > 0);
-    // A chore waiting for Mom or Dad counts as done here (the Sheet counts it the same way).
-    var free = done >= total;
-    show('statusBox', free);
+    show('statusBox', true);   // King 12-19: change what you're doing any time, chores or not
     var picked = $('picked');
     if (m.doing) { clear(picked); picked.appendChild(document.createTextNode('I am: ')); picked.appendChild(el('b', '', m.doing)); show('picked', true); }
     else show('picked', false);
@@ -651,6 +649,12 @@ h2 { font-size: 26px; margin: 22px 0 10px; color: #2d4a3e; }
       b.onclick = function () { act({fh: 'status', text: t}, 'status:' + t); };
       sb.appendChild(b);
     });
+    if (m.doing) {   // clears the pick: back to the chore list on the TV
+      var cb = el('button', 'sbtn', S.busy === 'status:' ? '...' : 'Just around the house'); cb.type = 'button';
+      if (S.busy) cb.disabled = true;
+      cb.onclick = function () { act({fh: 'status', text: ''}, 'status:'); };
+      sb.appendChild(cb);
+    }
   }
 
   function act(x, busyKey) {

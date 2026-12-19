@@ -1,7 +1,7 @@
 // Keeps the Family Hub kids' page opening offline after the first visit. Network first, so an update
 // shows up the next time the tablet is online. The hub link (/exec, the Sheet) is NEVER cached: coins
 // and chores must come fresh or not at all (the page keeps its own last-seen copy). Bump CACHE on change.
-var CACHE = 'family-hub-v4';
+var CACHE = 'family-hub-v5';
 var FILES = ['./', './index.html', './me.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) {

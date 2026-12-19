@@ -52,6 +52,10 @@ h2 { font-size: 26px; margin: 24px 0 8px; color: #2d4a3e; }
 .say i { font-style: normal; margin-right: 8px; flex-shrink: 0; }
 .say small { display: block; font-size: 16px; color: #555; }
 .empty { color: #555; text-align: center; margin: 18px 0; }
+.doingnow { font-size: 20px; margin: 0 0 8px; }
+.dbtns { display: flex; flex-wrap: wrap; margin: 0 -4px; }
+.dbtns button { background: #fff; border: 2px solid #2d4a3e; border-radius: 14px; font-size: 18px; padding: 10px 14px; margin: 4px; color: #2d4a3e; min-height: 48px; }
+.dbtns button.on { background: #2d4a3e; color: #FBF8F1; }
 @media (max-width: 480px) {
   body { font-size: 18px; }
   .pbtn { width: 46%; margin: 2%; min-height: 130px; font-size: 22px; }
@@ -81,6 +85,9 @@ h2 { font-size: 26px; margin: 24px 0 8px; color: #2d4a3e; }
         <button id="notYou" class="notyou" type="button">Not you?</button>
       </div>
     </div>
+    <h2>What are you doing now?</h2>
+    <div id="doingNow" class="doingnow"></div>
+    <div id="doingBtns" class="dbtns"></div>
     <h2>Notes from Mom and Dad</h2>
     <div id="notes"></div>
     <h2>What else I did (last 30 days)</h2>
@@ -479,7 +486,7 @@ h2 { font-size: 26px; margin: 24px 0 8px; color: #2d4a3e; }
   'use strict';
   var APPS = {'math-climb': 'Math Climb', 'family-pad': 'Letters', 'home-ar': 'Home AR quiz', 'jon-barry-tap': 'Jon Barry',
     'hiders-underground': "Hider's Underground", 'relativity-climb': 'Relativity Climb'};
-  var S = {state: null, mine: null, offline: false, sig: ''};
+  var S = {state: null, mine: null, offline: false, sig: '', busy: null};
   function $(id) { return document.getElementById(id); }
   function show(id, on) { $(id).className = $(id).className.replace(/ ?hidden/g, '') + (on ? '' : ' hidden'); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = String(text); return e; }
@@ -612,7 +619,26 @@ h2 { font-size: 26px; margin: 24px 0 8px; color: #2d4a3e; }
     });
     return card;
   }
+  // King 12-19: change what you're doing from your own page too, any time, chores or not.
+  function renderDoing(m) {
+    var now = $('doingNow'), box = $('doingBtns'); clear(box);
+    now.textContent = m.doing ? 'I am: ' + m.doing : 'Nothing picked. The TV shows your chores.';
+    var list = ((S.state && S.state.settings && S.state.settings.statuses) || []).map(String).filter(function (t) { return t.trim(); });
+    if (m.doing) list.push('');
+    list.forEach(function (t) {
+      var b = el('button', t && t === m.doing ? 'on' : '', S.busy === t ? '...' : (t || 'Just around the house')); b.type = 'button';
+      if (S.busy !== null && S.busy !== undefined) b.disabled = true;
+      b.onclick = function () {
+        S.busy = t; S.sig = ''; render();
+        FH.post({fh: 'status', person: m.id, text: t}).then(function (s) {
+          S.busy = null; if (s && s.ok && s.people) S.state = s; S.sig = ''; render();
+        }, function () { S.busy = null; S.sig = ''; render(); $('doingNow').textContent = 'No connection: not saved.'; });
+      };
+      box.appendChild(b);
+    });
+  }
   function renderMain(m) {
+    renderDoing(m);
     drawAvatar($('avatar'), m);
     $('myName').textContent = m.name;
     $('myCoins').textContent = String(m.coins || 0);

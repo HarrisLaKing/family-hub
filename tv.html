@@ -1067,6 +1067,7 @@
   }
   window.musicEmbed = musicEmbed;
 
+  function pickWins(s) { (s && s.people || []).forEach(function (p) { if (p && p.doing) p.current = {chore: p.doing, room: '', kind: 'status'}; }); return s; }   // a pick always wins (King 12-19), also with an older script
   function renderBoard(state) {
     updateMusic(state);
     var setupEl = document.getElementById('setupOverlay');
@@ -1075,7 +1076,7 @@
     }
 
     var s = state || {};
-    var people = Array.isArray(s.people) ? s.people : [];
+    pickWins(s); var people = Array.isArray(s.people) ? s.people : [];
 
     var dayEl = document.getElementById('dayLabel');
     if (dayEl) {
