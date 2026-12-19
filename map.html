@@ -146,20 +146,20 @@ const HOUSE = {   // King's house, sketch 7 (12-18): his wife's hand sketch + hi
   // Sizes are estimates. Two rectangles with the same name are one room: no wall drawn between them.
   name: '',
   rooms: [
-    { name: "Boys' bedroom"       , x: 0, z: 31, w: 19.5, d: 10, color: '#a9bfd1', aliases: ['garage', 'boys room', 'old garage'] },
+    { name: "Boys' bedroom"       , x: 0, z: 31, w: 19.5, d: 10, color: '#a9bfd1', tv: true, aliases: ['garage', 'boys room', "boys' room", 'old garage', 'bottom left'] },
     { name: "Boys' bedroom"       , x: 7, z: 25.5, w: 12.5, d: 5.5, color: '#a9bfd1', props: false },
-    { name: 'Pink bedroom'        , x: 40, z: 22, w: 15, d: 9, color: '#e6b3c3' },
-    { name: 'Corner bedroom'      , x: 35.5, z: 0, w: 11.5, d: 15.5, color: '#d6c08f' },
-    { name: 'Master bedroom'      , x: 7, z: 0, w: 12.5, d: 19.5, color: '#7fb3b8' },
+    { name: 'Pink bedroom'        , x: 40, z: 22, w: 15, d: 9, color: '#e6b3c3', aliases: ['pink room', 'bottom right'] },
+    { name: 'Corner bedroom'      , x: 35.5, z: 0, w: 11.5, d: 15.5, color: '#d6c08f', tv: true, aliases: ['corner room', 'top right'] },
+    { name: 'Master bedroom'      , x: 7, z: 0, w: 12.5, d: 19.5, color: '#7fb3b8', tv: true, aliases: ['master', 'master room', 'our room', 'parents room', 'top left'] },
     { name: 'Hallway'             , x: 35.5, z: 19, w: 4.5, d: 12, color: '#d8c7a0', props: false, aliases: ['hall', 'front hall', 'entry', 'entryway', 'foyer', 'front door'] },
     { name: 'Hallway'             , x: 40, z: 19, w: 7, d: 3, color: '#d8c7a0', props: false },
     { name: 'Hallway'             , x: 42.5, z: 15.5, w: 4.5, d: 3.5, color: '#d8c7a0', props: false },
-    { name: 'Living room'         , x: 19.5, z: 0, w: 16, d: 21.5, color: '#c9b27c' },
+    { name: 'Living room'         , x: 19.5, z: 0, w: 16, d: 21.5, color: '#c9b27c', tv: true },
     { name: 'Kitchen'             , x: 19.5, z: 21.5, w: 16, d: 9.5, color: '#e0c68a', aliases: ['dining', 'dining room', 'breakfast'] },
     { name: 'Laundry'             , x: 12, z: 19.5, w: 4, d: 6, color: '#b9c4b0' },
     { name: 'Laundry hall'        , x: 16, z: 19.5, w: 3.5, d: 6, color: '#d8c7a0', props: false, aliases: ['back hall'] },
-    { name: "Boys' bathroom"      , x: 47, z: 7, w: 8, d: 10, color: '#a8d0cc', aliases: ['bathroom', 'hall bath'] },
-    { name: 'Master bath'         , x: 0, z: 8.5, w: 7, d: 14, color: '#a8d0cc' },
+    { name: "Boys' bathroom"      , x: 47, z: 7, w: 8, d: 10, color: '#a8d0cc', aliases: ['bathroom', 'hall bath', 'hall bathroom', 'kids bathroom', 'other bathroom'] },
+    { name: 'Master bath'         , x: 0, z: 8.5, w: 7, d: 14, color: '#a8d0cc', aliases: ['master', 'master bathroom', 'our bathroom', 'parents bathroom'] },
     { name: 'Master closet'       , x: 0, z: 0, w: 7, d: 8.5, color: '#bfb39a', props: false },
     { name: "Boys' closet"        , x: 0, z: 22.5, w: 7, d: 8.5, color: '#bfb39a', props: false, aliases: ["boys' walk-in closet"] },
     { name: 'Walk-in closet'      , x: 47, z: 0, w: 8, d: 7, color: '#bfb39a', props: false },
@@ -172,6 +172,7 @@ const HOUSE = {   // King's house, sketch 7 (12-18): his wife's hand sketch + hi
   ],
   doors: [
     { x: 37.75, z: 31 },              // front door: hallway -> porch
+    { x: 33, z: 0 },                  // back door, living room (the dog bowls are next to it)
     { x: 37.75, z: 19 },              // storage closet, straight ahead from the front door
     { x: 41.25, z: 19, w: 2 },        // furnace
     { x: 43.5, z: 22 },               // pink bedroom, on the right turn
@@ -196,6 +197,11 @@ const HOUSE = {   // King's house, sketch 7 (12-18): his wife's hand sketch + hi
     { x: 35.5, z: 31, w: 19.5, d: 3, h: .4, color: '#b9ae9c' },
     { x: 23.5, z: .3, w: 5, d: 1.6, h: 3.2, color: '#8c4a32' }
   ],
+  // Places inside a room. A chore whose words include every word of `all` sends the person to stand at x,z (King 12-18).
+  spots: [
+    { name: 'Dog bowls', all: ['dog'], not: ['walk'], room: 'Living room', x: 34.3, z: 2.4, bowls: [[34.6, .9], [35.1, .9]] },
+    { name: 'Cat food' , all: ['cat'], room: 'Hallway', x: 38.4, z: 28.6, bowls: [[39.4, 30.3]] }
+  ],
   homes: {}
 };
 
@@ -214,7 +220,7 @@ function loadHouse() {
   return fetch(u, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (h) {
     if (!validHouse(h)) throw new Error('bad house file');
     return { name: h.name || '', rooms: h.rooms.map(function (r) { return Object.assign({}, r, { x: +r.x, z: +r.z, w: +r.w, d: +r.d }); }),
-             doors: (h.doors || []).filter(function (d) { return d && isFinite(d.x) && isFinite(d.z); }), extras: h.extras || [], homes: h.homes || {} };
+             doors: (h.doors || []).filter(function (d) { return d && isFinite(d.x) && isFinite(d.z); }), extras: h.extras || [], spots: h.spots || [], homes: h.homes || {} };
   }).catch(function () { setTag('⚠ Could not read the house file; showing the sample house'); return HOUSE; });
 }
 
@@ -237,18 +243,31 @@ function makeMatcher(house) {
   const homes = {};
   Object.keys(house.homes || {}).forEach(function (k) { homes[norm(k)] = house.homes[k]; });
   const named = function (n) { const t = norm(n); return rooms.filter(function (r) { return norm(r.name) === t; })[0]; };
+  const alias = function (t) { return rooms.filter(function (r) { return (r.aliases || []).some(function (a) { return norm(a) === t; }); })[0]; };
+  // A room typed by a person (People tab Bedroom / Bathroom column): name, alias, or part of a name.
+  // kind = a pattern the room's name must fit (bedrooms for the Bedroom column, baths for the Bathroom column).
+  function find(text, kind) {
+    const t = norm(text).replace(/[’']/g, "'"), ok = function (r) { return r && kind.test(norm(r.name)); };
+    if (!t) return null;
+    const hit = rooms.filter(function (r) { return ok(r) && (norm(r.name) === t || (r.aliases || []).some(function (a) { a = norm(a); return a === t || a === t.replace(/'/g, ''); })); })[0];
+    if (hit) return hit;
+    return t.length >= 3 ? rooms.filter(function (q) { const n = norm(q.name); return ok(q) && (n.indexOf(t) >= 0 || t.indexOf(n) >= 0); })[0] || null : null;
+  }
   function home(person, kidIdx) {
+    const own = person.bedroom && find(person.bedroom, /bed ?room/); if (own) return own;   // People tab, Bedroom column
     const h = homes[norm(person.name)] || homes[norm(person.id)];
     if (h && named(h)) return named(h);
     if (person.role === 'parent') return bedrooms.filter(isMain)[0] || bedrooms[0];
     const list = kidBeds.length ? kidBeds : bedrooms;
     return list.length ? list[Math.max(0, kidIdx) % list.length] : null;
   }
+  const isBath = function (t) { return /bath|restroom|toilet|shower|potty/.test(t); };
   function match(text, person, kidIdx) {
     const t = norm(text); if (!t) return null;
     const exact = named(t); if (exact) return exact;
     if (/bed ?room|^bed$|my room/.test(t)) return home(person, kidIdx);
-    const al = rooms.filter(function (r) { return (r.aliases || []).some(function (a) { return norm(a) === t; }); })[0]; if (al) return al;
+    if (isBath(t) && person.bathroom) { const b = find(person.bathroom, /bath/); if (b) return b; }   // People tab, Bathroom column
+    const al = alias(t); if (al) return al;
     if (t.length >= 3) {
       const part = rooms.filter(function (r) { const n = norm(r.name); return n.indexOf(t) >= 0 || t.indexOf(n) >= 0; })[0];
       if (part) return part;
@@ -256,23 +275,38 @@ function makeMatcher(house) {
     for (const g of WORDS) if (g.has.some(function (w) { return t.indexOf(w) >= 0; })) { const r = byWords(g.room); if (r) return r; }
     return null;
   }
+  // A spot (dog bowls, cat food) whose words are all in the chore -> that spot, else null
+  function spotOf(person) {
+    const cur = person.current || {}; if (cur.kind !== 'chore') return null;
+    const t = norm(cur.chore + ' ' + (cur.room || ''));
+    return (house.spots || []).filter(function (s) {
+      return named(s.room) && s.all.every(function (w) { return t.indexOf(w) >= 0; }) && !(s.not || []).some(function (w) { return t.indexOf(w) >= 0; });
+    })[0] || null;
+  }
   const living = function () { return byWords(['living', 'family room', 'den']) || rooms.filter(function (r) { return !r.outdoor; })[0] || rooms[0]; };
-  function statusRoom(text) {
+  function statusRoom(text, person, kidIdx) {
     const t = norm(text);
     if (/bike|outside|yard|scooter|ball/.test(t)) return byWords(['outside', 'yard', 'garden']) || living();
+    if (/my room|bed ?room/.test(t)) {   // "TV in my room": their bedroom, if it has a TV; if not, the living room
+      const h = home(person, kidIdx);
+      return h && (h.tv || !/youtube|game|tv|movie|show/.test(t)) ? h : living();
+    }
     if (/youtube|game|tv|movie|show/.test(t)) return living();
     if (/eat|snack|lunch|dinner|breakfast/.test(t)) return byWords(['kitchen', 'dining']) || living();
     return named(t) || living();
   }
   // -> room object for this person now. kidIdx / parentIdx = their place among the kids / parents in state.people.
-  return function roomFor(person, kidIdx, parentIdx) {
+  function roomFor(person, kidIdx, parentIdx) {
     const cur = person.current || {};
+    const sp = spotOf(person); if (sp) return named(sp.room);
     let r = null;
     if (cur.kind === 'chore') r = match(cur.room, person, kidIdx) || match(cur.chore, person, kidIdx);
-    else if (cur.kind === 'status') r = statusRoom(cur.chore || person.doing);
+    else if (cur.kind === 'status') r = statusRoom(cur.chore || person.doing, person, kidIdx);
     else if (person.role === 'parent') r = parentIdx % 2 === 0 ? (byWords(['kitchen']) || living()) : living();
     return r || living();
-  };
+  }
+  roomFor.spot = spotOf;
+  return roomFor;
 }
 
 /* ---------------- three.js scene ---------------- */
@@ -346,6 +380,7 @@ function addProps(r) {
     box(bw, 1.2, bd, wood, bx, .6, bz); box(bw - .3, .5, bd - 1.6, cloth, bx, 1.4, bz + .6); box(bw - .6, .4, 1.1, white, bx, 1.4, z0 + 1.6);
     box(bw, 2.6, .4, wood, bx, 1.3, z0 + .9);
     box(2.4, 2.2, 1.6, wood, x0 + r.w - 2, 1.1, z0 + 1.3);                     // dresser
+    if (r.tv) box(2.2, 1.4, .25, M(0x1a1a1a), x0 + r.w - 2, 2.9, z0 + 1.1);     // a TV on the dresser
   } else if (/bath/.test(n)) {
     box(r.w - 2, 1.6, 2.6, white, cx, .8, z0 + 1.6); box(r.w - 2.8, .2, 1.8, M(0x7fb6c9), cx, 1.62, z0 + 1.6);
     box(1.6, 1.4, 1.4, white, x0 + r.w - 1.4, .7, z0 + r.d - 3);
@@ -422,6 +457,9 @@ function buildHouse(h) {
       }
     }
     addProps(r);
+  }
+  for (const sp of h.spots || []) for (const b of sp.bowls || []) {   // little food bowls
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(.45, .35, .3, 14), M(/cat/i.test(sp.name) ? 0x6a8fb0 : 0xb04a3a)); m.position.set(b[0], .15, b[1]); scene.add(m);
   }
   for (const e of h.extras || []) box(e.w, e.h || .4, e.d, M(e.color || '#b9ae9c'), e.x + e.w / 2, (e.h || .4) / 2, e.z + e.d / 2);
   // door graph: which rooms each door joins
@@ -609,12 +647,14 @@ function renderMap(state) {
     const r = roomFor(info, isKid ? kidIdx : -1, isKid ? -1 : parIdx);
     if (isKid) kidIdx++; else parIdx++;
     seen[info.id] = true;
+    const at = roomFor.spot(info), key = r.name + (at ? '@' + at.name : '');   // a spot = one place in the room (dog bowls)
+    const place = function (p) { return at ? { x: at.x, z: at.z } : spotIn(r, p); };
     let p = people.get(info.id);
     if (!p) {
-      p = makePerson(info); p.room = r.name; p.spot = spotIn(r, p);
+      p = makePerson(info); p.room = r.name; p.key = key; p.fixed = !!at; p.spot = place(p);
       p.g.position.set(p.spot.x, 0, p.spot.z); p.g.rotation.y = Math.PI;   // first sight: already there, facing us
-    } else if (p.room !== r.name) {
-      p.room = r.name; p.spot = spotIn(r, p); routeTo(p, r, p.spot);
+    } else if (p.key !== key) {
+      p.room = r.name; p.key = key; p.fixed = !!at; p.spot = place(p); routeTo(p, r, p.spot);
     }
     if (info.color && p.info.color !== info.color) { p.shirt.color.set(info.color); p.ring.material.color.set(info.color); }
     p.info = info; setLabel(p, info);
@@ -625,7 +665,7 @@ window.renderMap = renderMap;
 window.__mapDebug = function () {
   return { built: built, source: lastSource, rooms: H ? H.rooms.map(function (r) { return r.name; }) : [],
     people: Array.from(people.values()).map(function (p) {
-      return { id: p.id, name: p.info.name, room: p.room, caption: p.cap.textContent, walking: p.path.length > 0,
+      return { id: p.id, name: p.info.name, room: p.room, key: p.key, caption: p.cap.textContent, walking: p.path.length > 0,
                x: +p.g.position.x.toFixed(2), z: +p.g.position.z.toFixed(2), inRoom: (roomAt(p.g.position.x, p.g.position.z) || {}).name || '' };
     }) };
 };
@@ -641,7 +681,7 @@ function step(p, dt, t) {
     if (!p.path.length) { p.timer = rnd(4, 9); }
   } else {
     let diff = Math.PI - p.g.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); p.g.rotation.y += diff * Math.min(1, dt * 3);   // turn to face the room
-    if ((p.timer -= dt) <= 0) {   // idle wander: a short stroll inside the same room
+    if (!p.fixed && (p.timer -= dt) <= 0) {   // idle wander (not while at a spot like the dog bowls): a short stroll inside the same room
       const r = H.rooms.filter(function (q) { return q.name === p.room; })[0];
       if (r) { const s = spotIn(r, p), k = Math.min(1, 3.5 / Math.max(.1, Math.hypot(s.x - p.spot.x, s.z - p.spot.z)));
         const n = { x: p.spot.x + (s.x - p.spot.x) * k, z: p.spot.z + (s.z - p.spot.z) * k };
