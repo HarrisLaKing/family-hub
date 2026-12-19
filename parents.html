@@ -55,6 +55,14 @@
   .help { background: #f7f5ef; border-left: 4px solid #2d4a3e; }
   .muted { color: #555; }
   #signin { max-width: 420px; margin: 20px auto; }
+  .step { display: flex; align-items: center; gap: 6px; }
+  .step button { min-width: 44px; min-height: 44px; font-size: 22px; padding: 0 10px; }
+  .step .n { min-width: 2.2em; text-align: center; font-size: 20px; font-weight: 700; color: #8a6d00; }
+  .changed { color: #1d4f80; font-size: 16px; }
+  .give .dir { display: flex; gap: 8px; margin: 0 0 10px; }
+  .give .dir button { flex: 1 1 0; }
+  .give .dir button.on { outline: 3px solid #2d4a3e; }
+  #gAbout { margin: 0 0 10px; }
   @media (min-width: 800px) { .grid2.wide { grid-template-columns: repeat(4, 1fr); } }
 </style>
 </head>
@@ -65,7 +73,7 @@
     <div class="who hidden" id="whoBox"><span id="whoName"></span><button class="small" id="refreshBtn" type="button">Refresh</button><button class="small" id="signOutBtn" type="button">Sign out</button></div>
   </div>
   <nav id="nav" class="hidden">
-    <a href="#waiting">Waiting</a><a href="#today">Today</a><a href="#chores">Chores</a><a href="#music">Music</a><a href="#settings">Settings</a>
+    <a href="#waiting">Waiting</a><a href="#coinsBox">Give or take</a><a href="#today">Today</a><a href="#chores">Chores</a><a href="#music">Music</a><a href="#settings">Settings</a>
   </nav>
 </header>
 <main>
@@ -90,6 +98,22 @@
       <h2>Waiting for you <span class="badge hidden" id="waitBadge"></span></h2>
       <div id="waitList"></div>
       <button class="ok big act hidden" id="approveAllBtn" type="button" style="width:100%">Approve all</button>
+    </section>
+
+    <section id="coinsBox" class="give">
+      <h2>Give or take back coins</h2>
+      <p class="meta muted" style="margin:0 0 10px">For a great job, a hard one done with care, or a lesson skipped through. A kid's coins never go below 0.</p>
+      <div id="gAbout" class="msg info hidden"></div>
+      <div class="grid2">
+        <label>Who<select id="gWho"></select></label>
+        <label>How many coins<input id="gCoins" type="number" min="1" max="1000" step="1" inputmode="numeric" value="1"></label>
+      </div>
+      <div class="dir"><button id="gGive" type="button" class="on">➕ Give</button><button id="gTake" type="button">➖ Take back</button></div>
+      <label>Why (they will not see this; it is for you)<input id="gWhy" maxlength="60" placeholder="e.g. Superb job on the dishes"></label>
+      <div id="gMsg" class="msg hidden"></div>
+      <button class="ok big act" id="gSave" type="button" style="width:100%">Save</button>
+      <h3>The last 7 days</h3>
+      <div id="recentList"></div>
     </section>
 
     <section id="today">
@@ -153,11 +177,11 @@
         <label>Optional chores open at (% of required done)
           <input id="sOptionalAt" type="number" min="0" max="100" step="1" inputmode="numeric">
         </label>
-        <label>Coins per finished lesson / level
+        <label>Coins per finished lesson / level / quiz
           <input id="sLearnCoins" type="number" min="0" max="1000" step="1" inputmode="numeric">
         </label>
         <label>Coins for a new chore (default)
-          <input id="sChoreCoins" type="number" min="0" max="1000" step="1" inputmode="numeric" placeholder="5 if not set">
+          <input id="sChoreCoins" type="number" min="0" max="1000" step="1" inputmode="numeric" placeholder="1 if not set">
         </label>
         <label>Most lessons paid per day
           <input id="sMaxLearn" type="number" min="0" max="1000" step="1" inputmode="numeric" placeholder="20 if not set">
@@ -237,6 +261,8 @@
 <script>
 (function () {
   var SKEY = 'fh.parentSession';   // sessionStorage only: {name, pin}
+  var amounts = {}, give = {dir: 1, ref: '', who: ''}, idleTimer = null;
+  var APPS = {'math-climb': 'Math Climb', 'family-pad': 'Letters', 'home-ar': 'Home AR quiz', 'jon-barry-tap': 'Jon Barry', 'hiders-underground': "Hider's Underground"};
   var state = null, me = null, offline = false, postSeq = 0, lastPostAt = 0, settingsDirty = false, settingsFilled = false;
 
   function $(id) { return document.getElementById(id); }
@@ -318,7 +344,7 @@
       b.disabled = offline;
       if (s && s.ok && s.parentOk) {
         me = {name: name, pin: pin}; ss(me); $('pinIn').value = '';
-        useState(s); enter();
+        useState(s); enter(); idle();
       } else if (s && s.error === 'wrong parent PIN') {
         msg($('signinMsg'), 'That PIN is not right for ' + name + '. Try again.');
         $('pinIn').value = ''; $('pinIn').focus();
@@ -345,7 +371,7 @@
   function render() {
     fillParents(); setTitle();
     if (!me || !state) return;
-    renderWaiting(); renderToday(); renderChores(); fillWho(); fillSettings(false);
+    renderWaiting(); renderGive(); renderToday(); renderChores(); fillWho(); fillSettings(false);
     setButtons(); fillMusic();
   }
   function renderWaiting() {
@@ -361,10 +387,19 @@
       var top = el('div', 'top');
       var who = el('span', 'name'); var d = el('span', 'dot'); if (colors[x.person]) d.style.background = colors[x.person];
       who.appendChild(d); who.appendChild(document.createTextNode(x.name));
-      top.appendChild(who); top.appendChild(el('span', 'coins', '+' + x.coins + ' coins'));
+      top.appendChild(who);
+      // − n + : change what this chore pays before approving (kept across the 10-second refresh)
+      var unit = el('span', 'meta', 'coins'), stp = el('span', 'step'), minus = el('button', 'act', '−'), n = el('span', 'n'), plus = el('button', 'act', '+');
+      minus.type = plus.type = 'button'; minus.setAttribute('aria-label', 'fewer coins'); plus.setAttribute('aria-label', 'more coins');
+      n.setAttribute('data-amount', x.id);
+      function showN() { var v = amounts[x.id] === undefined ? x.coins : amounts[x.id]; n.textContent = v; n.title = v + (v === 1 ? ' coin' : ' coins'); unit.textContent = v === 1 ? 'coin' : 'coins'; }
+      minus.onclick = function () { amounts[x.id] = Math.max(0, (amounts[x.id] === undefined ? x.coins : amounts[x.id]) - 1); showN(); };
+      plus.onclick = function () { amounts[x.id] = Math.min(1000, (amounts[x.id] === undefined ? x.coins : amounts[x.id]) + 1); showN(); };
+      showN(); stp.appendChild(minus); stp.appendChild(n); stp.appendChild(unit); stp.appendChild(plus);
+      top.appendChild(stp);
       it.appendChild(top);
       it.appendChild(el('div', 'chore', x.chore));
-      it.appendChild(el('div', 'meta', ago(x.when)));
+      it.appendChild(el('div', 'meta', ago(x.when) + ' · it pays ' + x.coins + ' unless you change it'));
       var btns = el('div', 'btns');
       var ok = el('button', 'ok big act', 'Approve'); ok.type = 'button'; ok.setAttribute('data-approve', x.id);
       var no = el('button', 'no big act', 'Not yet'); no.type = 'button'; no.setAttribute('data-reject', x.id);
@@ -377,9 +412,65 @@
   function judge(kind, ids, it) {
     var bs = it ? it.querySelectorAll('button') : [];
     for (var i = 0; i < bs.length; i++) bs[i].disabled = true;
-    send({fh: kind, ids: ids}).then(function (s) {
+    var x = {fh: kind, ids: ids};
+    if (kind === 'approve') { var c = {}, any = false; ids.forEach(function (id) { if (amounts[id] !== undefined) { c[id] = amounts[id]; any = true; } }); if (any) x.coins = c; }
+    send(x).then(function (s) {
+      if (s && kind === 'approve') ids.forEach(function (id) { delete amounts[id]; });
       if (s) flash(kind === 'approve' ? (ids.length > 1 ? 'Approved ' + ids.length + ' chores.' : 'Approved — coins added.') : 'Sent back: not yet.', 'info');
       else for (var i = 0; i < bs.length; i++) bs[i].disabled = offline;
+    });
+  }
+  function renderGive() {
+    var pick = $('gWho'), cur = give.who || pick.value; clear(pick);
+    kids().forEach(function (p) { var o = el('option', '', p.name); o.value = p.id; pick.appendChild(o); });
+    if (cur) pick.value = cur;
+    var about = give.ref ? (state.recent || []).filter(function (r) { return r.id === give.ref; })[0] : null;
+    if (give.ref && !about) give.ref = '';
+    $('gAbout').textContent = about ? 'About: ' + about.name + ' — ' + label(about) + ' (' + ago(about.when) + ', paid ' + about.coins + ').  Tap Clear to make it a plain bonus.' : '';
+    show($('gAbout'), !!about);
+    if (about && !$('gClear')) { var b = el('button', 'small', 'Clear'); b.id = 'gClear'; b.type = 'button'; b.onclick = function () { give.ref = ''; renderGive(); }; $('gAbout').appendChild(document.createTextNode(' ')); $('gAbout').appendChild(b); }
+    var box = $('recentList'); clear(box);
+    var kidIds = {}; kids().forEach(function (k) { kidIds[k.id] = 1; });
+    var list = (state.recent || []).filter(function (r) { return kidIds[r.person]; });
+    if (!list.length) { box.appendChild(el('p', 'muted', 'No coins earned in the last 7 days yet.')); return; }
+    list.forEach(function (r) {
+      var row = el('div', 'crow'); row.setAttribute('data-recent', r.id);
+      var txt = el('div', 'txt');
+      txt.appendChild(el('b', '', r.name + ': ')); txt.appendChild(document.createTextNode(label(r)));
+      txt.appendChild(el('div', 'meta', ago(r.when)));
+      row.appendChild(txt);
+      var c = el('span', 'coins', (r.coins > 0 ? '+' : '') + r.coins);
+      row.appendChild(c);
+      if (r.change) row.appendChild(el('span', 'changed', '(you changed it ' + (r.change > 0 ? '+' : '') + r.change + ')'));
+      if (r.kind !== 'adjust') {
+        var b = el('button', 'small act', 'Change'); b.type = 'button'; b.setAttribute('data-change', r.id);
+        b.onclick = function () { give.ref = r.id; give.who = r.person; renderGive(); $('gCoins').focus(); $('coinsBox').scrollIntoView(); };
+        var acts = el('div', 'acts'); acts.appendChild(b); row.appendChild(acts);
+      }
+      box.appendChild(row);
+    });
+  }
+  function label(r) {
+    if (r.kind === 'learn') return 'finished ' + (APPS[r.what] || r.what);
+    if (r.kind === 'chore') return r.what;
+    return (r.coins > 0 ? 'bonus: ' : 'taken back: ') + r.what;
+  }
+  function setDir(d) { give.dir = d; $('gGive').className = d > 0 ? 'on' : ''; $('gTake').className = d < 0 ? 'on' : ''; }
+  function saveGive() {
+    var box = $('gMsg'), n = $('gCoins').value.trim(), why = $('gWhy').value.trim(), who = $('gWho').value;
+    if (!who) { msg(box, 'Pick who.'); return; }
+    if (!intOk(n, 1, 1000)) { msg(box, 'How many coins: a whole number from 1 to 1000.'); return; }
+    if (!why) { msg(box, 'Say why, so you both remember later.'); return; }
+    var x = {fh: 'adjust', person: who, coins: give.dir * Number(n), note: why};
+    if (give.ref) x.ref = give.ref;
+    $('gSave').disabled = true; msg(box, '');
+    send(x).then(function (s) {
+      $('gSave').disabled = offline;
+      if (!s) return;
+      var name = (kids().filter(function (k) { return k.id === who; })[0] || {}).name || '';
+      if (s.adjusted === 0) msg(box, name + ' has no coins to take back.', 'info');
+      else msg(box, (s.adjusted > 0 ? 'Gave ' + name + ' ' + s.adjusted : 'Took ' + (-s.adjusted) + ' back from ' + name) + (s.adjusted !== give.dir * Number(n) ? ' (all they had)' : '') + '.', 'info');
+      give.ref = ''; $('gWhy').value = ''; $('gCoins').value = '1'; setDir(1); renderGive();
     });
   }
   function renderToday() {
@@ -391,7 +482,7 @@
       var top = el('div', 'top');
       var who = el('span', 'name'); var d = el('span', 'dot'); if (p.color) d.style.background = p.color;
       who.appendChild(d); who.appendChild(document.createTextNode((p.emoji ? p.emoji + ' ' : '') + p.name));
-      var c = el('span', 'coins', p.coins + ' coins'); c.setAttribute('data-coins', p.name);
+      var c = el('span', 'coins', p.coins + (p.coins === 1 ? ' coin' : ' coins')); c.setAttribute('data-coins', p.name);
       top.appendChild(who); top.appendChild(c); it.appendChild(top);
       var r = p.required || {done: 0, total: 0};
       var pct = r.total ? Math.round(100 * r.done / r.total) : 100;
@@ -425,7 +516,7 @@
         var row = el('div', 'crow' + (c.active ? '' : ' off')); row.setAttribute('data-chore', c.id);
         var t = el('div', 'txt');
         t.appendChild(el('div', '', c.chore + (c.active ? '' : ' (off)')));
-        t.appendChild(el('div', 'meta', [c.room || 'No room', c.coins + ' coins', c.optional ? 'optional' : 'required', 'order ' + c.order].join(' · ')));
+        t.appendChild(el('div', 'meta', [c.room || 'No room', c.coins + (c.coins === 1 ? ' coin' : ' coins'), c.optional ? 'optional' : 'required', 'order ' + c.order].join(' · ')));
         row.appendChild(t);
         var acts = el('div', 'acts');
         var ed = el('button', 'small act', 'Edit'); ed.type = 'button'; ed.setAttribute('data-edit', c.id);
@@ -579,6 +670,15 @@
     if (ids.length) judge('approve', ids.slice(0, 50), $('waiting'));
   };
   $('newChoreBtn').onclick = function () { openForm(null); };
+  $('gGive').onclick = function () { setDir(1); };
+  $('gTake').onclick = function () { setDir(-1); };
+  $('gSave').onclick = saveGive;
+  $('gWho').onchange = function () { give.who = $('gWho').value; if (give.ref) { give.ref = ''; renderGive(); } };
+  // Shared tablets: a grown-up's sign-in ends after 5 quiet minutes or when the page is left,
+  // so a kid who picks the tablet up later can't approve their own chores.
+  function idle() { clearTimeout(idleTimer); if (me) idleTimer = setTimeout(function () { signOut('Signed out after 5 quiet minutes.'); }, 5 * 60000); }
+  ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, idle, true); });
+  window.addEventListener('pagehide', function () { ss(null); });
   $('cfSave').onclick = saveChore;
   $('cfCancel').onclick = closeForm;
   $('sSave').onclick = saveSettings;
@@ -590,7 +690,7 @@
 
   var last = FH.last(); if (last && last.ok) state = last;
   me = ss();
-  if (me && me.name && me.pin) enter(); else { me = null; fillParents(); }
+  if (me && me.name && me.pin) { enter(); idle(); } else { me = null; fillParents(); }
   load();
   setInterval(load, 10000);
 })();

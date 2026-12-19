@@ -69,6 +69,9 @@ h2 { font-size: 26px; margin: 22px 0 10px; }
 .links a { flex: 1 1 140px; margin: 5px; min-height: 64px; display: flex; align-items: center; justify-content: center; text-align: center; background: #fff;
   border: 3px solid #555; border-radius: 16px; color: #222; text-decoration: none; font-weight: bold; font-size: 20px; padding: 8px; }
 .links a i { font-style: normal; font-size: 28px; margin-right: 8px; }
+.grownups { display: block; width: 220px; margin: 28px auto 0; padding: 12px; text-align: center; background: #2d4a3e; color: #fff; border-radius: 14px;
+  text-decoration: none; font-weight: bold; font-size: 20px; }
+.grownups i { font-style: normal; margin-right: 8px; }
 
 @media (max-width: 480px) {
   body { font-size: 18px; }
@@ -127,6 +130,7 @@ h2 { font-size: 26px; margin: 22px 0 10px; }
     <a href="https://harrislaking.github.io/hiders-underground/"><i>&#128270;</i>Hider's Underground</a>
     <a href="https://harrislaking.github.io/jon-barry-tap/"><i>&#9889;</i>Jon Barry Tap Battle</a>
   </div>
+  <a id="grownups" class="grownups" href="parents.html"><i>&#128274;</i>Grown-ups</a>
 </div>
 <script>
 /* FH-HUB START — Family Hub client, v1. Canonical copy: kids-learning/family-hub/site/hub.js.
@@ -254,7 +258,7 @@ h2 { font-size: 26px; margin: 22px 0 10px; }
     if (isNow) txt.appendChild(el('div', 'tag', 'NOW'));
     txt.appendChild(el('div', 'name', c.chore));
     var sub = el('div', 'room', c.room || '');
-    if (c.optional) { var plus = el('span', 'plus', '+' + c.coins + ' coins'); if (c.room) sub.appendChild(document.createTextNode('  ')); sub.appendChild(plus); }
+    if (c.optional) { var plus = el('span', 'plus', '+' + c.coins + (c.coins === 1 ? ' coin' : ' coins')); if (c.room) sub.appendChild(document.createTextNode('  ')); sub.appendChild(plus); }
     txt.appendChild(sub);
     if (c.tryAgain && c.state === 'todo') txt.appendChild(el('div', 'room', '↩ Mom or Dad said: try again'));
     row.appendChild(txt);
