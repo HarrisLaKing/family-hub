@@ -199,7 +199,7 @@ const HOUSE = {   // King's house, sketch 7 (12-18): his wife's hand sketch + hi
   ],
   // Places inside a room. A chore whose words include every word of `all` sends the person to stand at x,z (King 12-18).
   spots: [
-    { name: 'Dog bowls', all: ['dog'], not: ['walk'], room: 'Living room', x: 34.3, z: 2.4, bowls: [[34.6, .9], [35.1, .9]] },
+    { name: 'Dog bowls', all: ['dog'], not: ['walk', 'wash', 'bath', 'brush'], room: 'Living room', x: 34.3, z: 2.4, bowls: [[34.6, .9], [35.1, .9]] },
     { name: 'Cat food' , all: ['cat'], room: 'Hallway', x: 38.4, z: 28.6, bowls: [[39.4, 30.3]] }
   ],
   homes: {}
@@ -242,16 +242,17 @@ function makeMatcher(house) {
   const kidBeds = bedrooms.filter(function (r) { return !isMain(r); });
   const homes = {};
   Object.keys(house.homes || {}).forEach(function (k) { homes[norm(k)] = house.homes[k]; });
-  const named = function (n) { const t = norm(n); return rooms.filter(function (r) { return norm(r.name) === t; })[0]; };
+  const loose = function (n) { return norm(n).replace(/[’']/g, ''); };   // "boys bedroom" = "Boys' bedroom"
+  const named = function (n) { const t = loose(n); return rooms.filter(function (r) { return loose(r.name) === t; })[0]; };
   const alias = function (t) { return rooms.filter(function (r) { return (r.aliases || []).some(function (a) { return norm(a) === t; }); })[0]; };
   // A room typed by a person (People tab Bedroom / Bathroom column): name, alias, or part of a name.
   // kind = a pattern the room's name must fit (bedrooms for the Bedroom column, baths for the Bathroom column).
   function find(text, kind) {
-    const t = norm(text).replace(/[’']/g, "'"), ok = function (r) { return r && kind.test(norm(r.name)); };
+    const t = loose(text), ok = function (r) { return r && kind.test(norm(r.name)); };
     if (!t) return null;
-    const hit = rooms.filter(function (r) { return ok(r) && (norm(r.name) === t || (r.aliases || []).some(function (a) { a = norm(a); return a === t || a === t.replace(/'/g, ''); })); })[0];
+    const hit = rooms.filter(function (r) { return ok(r) && (loose(r.name) === t || (r.aliases || []).some(function (a) { return loose(a) === t; })); })[0];
     if (hit) return hit;
-    return t.length >= 3 ? rooms.filter(function (q) { const n = norm(q.name); return ok(q) && (n.indexOf(t) >= 0 || t.indexOf(n) >= 0); })[0] || null : null;
+    return t.length >= 3 ? rooms.filter(function (q) { const n = loose(q.name); return ok(q) && (n.indexOf(t) >= 0 || t.indexOf(n) >= 0); })[0] || null : null;
   }
   function home(person, kidIdx) {
     const own = person.bedroom && find(person.bedroom, /bed ?room/); if (own) return own;   // People tab, Bedroom column
@@ -278,9 +279,9 @@ function makeMatcher(house) {
   // A spot (dog bowls, cat food) whose words are all in the chore -> that spot, else null
   function spotOf(person) {
     const cur = person.current || {}; if (cur.kind !== 'chore') return null;
-    const t = norm(cur.chore + ' ' + (cur.room || ''));
+    const t = norm(cur.chore + ' ' + (cur.room || '')), word = function (w) { return new RegExp('\\b' + w + 's?\\b').test(t); };   // whole words: not "vacation"
     return (house.spots || []).filter(function (s) {
-      return named(s.room) && s.all.every(function (w) { return t.indexOf(w) >= 0; }) && !(s.not || []).some(function (w) { return t.indexOf(w) >= 0; });
+      return named(s.room) && s.all.every(word) && !(s.not || []).some(word);
     })[0] || null;
   }
   const living = function () { return byWords(['living', 'family room', 'den']) || rooms.filter(function (r) { return !r.outdoor; })[0] || rooms[0]; };
