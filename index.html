@@ -565,7 +565,7 @@ h2 { font-size: 26px; margin: 22px 0 10px; color: #2d4a3e; }
     var screen = !hasUrl ? 'setup' : (!s ? 'wait' : (m ? 'main' : 'pick'));
     var sig = JSON.stringify([screen, S.offline, S.msg, S.busy, !!s,
       screen === 'pick' ? s.people.map(function (p) { return [p.id, p.name, p.role, p.color, p.emoji]; }) : null,
-      screen === 'main' ? [m, s.settings && s.settings.statuses] : null]);
+      screen === 'main' ? [m, s.settings && s.settings.statuses, S.withOpen, othersOf(s, m.id).map(function (q) { return q.name; })] : null]);
     if (sig === S.sig) return;
     S.sig = sig;
     show('setup', screen === 'setup'); show('pick', screen === 'pick'); show('main', screen === 'main');
@@ -641,14 +641,17 @@ h2 { font-size: 26px; margin: 22px 0 10px; color: #2d4a3e; }
     if (m.doing) { clear(picked); picked.appendChild(document.createTextNode('I am: ')); picked.appendChild(el('b', '', m.doing)); show('picked', true); }
     else show('picked', false);
     var sb = $('statuses'); clear(sb);
-    var list = (s.settings && s.settings.statuses) || [];
+    var list = S.withOpen ? othersOf(s, m.id).map(function (q) { return 'With ' + q.name; }) : statusList(s);
     list.forEach(function (t) {
-      t = String(t).trim(); if (!t) return;
       var b = el('button', 'sbtn' + (t === m.doing ? ' on' : ''), S.busy === 'status:' + t ? '...' : t); b.type = 'button';
       if (S.busy) b.disabled = true;
-      b.onclick = function () { act({fh: 'status', text: t}, 'status:' + t); };
+      b.onclick = function () { S.withOpen = false; act({fh: 'status', text: t}, 'status:' + t); };
       sb.appendChild(b);
     });
+    var wb = el('button', 'sbtn' + (S.withOpen ? ' on' : ''), S.withOpen ? 'Back' : 'With...'); wb.type = 'button';
+    if (S.busy) wb.disabled = true;
+    wb.onclick = function () { S.withOpen = !S.withOpen; render(); };
+    sb.appendChild(wb);
     if (m.doing) {   // clears the pick: back to the chore list on the TV
       var cb = el('button', 'sbtn', S.busy === 'status:' ? '...' : 'Just around the house'); cb.type = 'button';
       if (S.busy) cb.disabled = true;
@@ -657,6 +660,15 @@ h2 { font-size: 26px; margin: 22px 0 10px; color: #2d4a3e; }
     }
   }
 
+  // King 12-19: School, Work, At the store and Cleaning are always offered, plus "With..." then a name from the People tab.
+  var EXTRA_STATUSES = ['School', 'Work', 'At the store', 'Cleaning'];
+  function statusList(st) {
+    var base = ((st && st.settings && st.settings.statuses) || []).map(function (t) { return String(t).trim(); }).filter(function (t) { return t; });
+    var low = base.map(function (t) { return t.toLowerCase(); });
+    EXTRA_STATUSES.forEach(function (t) { if (low.indexOf(t.toLowerCase()) < 0) base.push(t); });
+    return base;
+  }
+  function othersOf(st, id) { return ((st && st.people) || []).filter(function (q) { return q.id !== id && q.name; }); }
   function act(x, busyKey) {
     var p = FH.person(); if (!p || S.busy) return;
     x.person = p.id; S.busy = busyKey; S.msg = ''; render();

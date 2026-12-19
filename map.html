@@ -524,7 +524,8 @@ const HOUSE = {   // King's house, sketch 7 (12-18): his wife's hand sketch + hi
     { name: 'Furnace'             , x: 40, z: 15.5, w: 2.5, d: 3.5, color: '#b8ad9a', props: false },
     { name: 'Outside'             , x: 19.5, z: 31, w: 35.5, d: 12, color: '#9dbb78', outdoor: true, aliases: ['yard', 'front yard', 'porch', 'walkway', 'driveway'] },
     { name: 'Outside'             , x: -6, z: 41, w: 25.5, d: 2, color: '#9dbb78', outdoor: true, props: false },    // in front of the boys' room
-    { name: 'Outside'             , x: -6, z: 20, w: 6, d: 21, color: '#9dbb78', outdoor: true, props: false }      // its left side: the trash cans
+    { name: 'Outside'             , x: -6, z: 20, w: 6, d: 21, color: '#9dbb78', outdoor: true, props: false },     // its left side: the trash cans
+    { name: 'Backyard'            , x: 0, z: -9, w: 55, d: 9, color: '#8fb56a', outdoor: true, props: false, aliases: ['back yard'] }   // King 12-19: the dogs go out back
   ],
   doors: [
     { x: 37.75, z: 31 },              // front door: hallway -> porch
@@ -938,12 +939,17 @@ function petList(state) {
   const list = state && Array.isArray(state.pets) ? state.pets : DEFAULT_PETS, over = petOver();   // an older script has no pets: the sample ones
   return list.slice(0, 8).map(function (a) {
     const name = String(a.name || '').slice(0, 30), dog = a.kind !== 'cat';
-    return { name: name, kind: dog ? 'dog' : 'cat', outside: dog && (name in over ? !!over[name] : !!a.outside) };
+    let w = a.with ? 'with:' + a.with : a.outside ? 'outside' : 'inside';
+    if (name in over) w = over[name] === true ? 'outside' : over[name] === false ? 'inside' : String(over[name]);   // old taps were true/false
+    if (!dog) w = 'inside';
+    return { name: name, kind: dog ? 'dog' : 'cat', outside: w === 'outside', with: w.indexOf('with:') === 0 ? w.slice(5) : '' };
   }).filter(function (a) { return a.name; });
 }
 const petRooms = function (out) {
-  return H.rooms.filter(function (r) { return out ? isOutdoor(r) : !isOutdoor(r) && !/closet|furnace|water heater|storage/.test(norm(r.name)); });
+  const back = H.rooms.filter(function (r) { return isOutdoor(r) && /back/.test(norm(r.name)); });   // out = the backyard (King 12-19), if the house has one
+  return H.rooms.filter(function (r) { return out ? (back.length ? back.indexOf(r) >= 0 : isOutdoor(r)) : !isOutdoor(r) && !/closet|furnace|water heater|storage/.test(norm(r.name)); });
 };
+const petWithOk = function () { return lastSource === 'demo' || !window.FH.url() || !!(lastState && Array.isArray(lastState.pets) && lastState.pets.some(function (a) { return 'with' in a; })); };
 function randIn(r) { const px = Math.min(1.5, r.w / 2 - .2), pz = Math.min(1.5, r.d / 2 - .2); return { x: rnd(r.x + px, r.x + r.w - px), z: rnd(r.z + pz, r.z + r.d - pz) }; }
 function bigRoom(list) {   // a room picked at random, bigger rooms more often
   const tot = list.reduce(function (a, r) { return a + r.w * r.d; }, 0); let k = Math.random() * tot;
@@ -982,21 +988,37 @@ function renderPets(state) {
     let a = pets.get(info.name); seen[info.name] = true;
     if (!a || a.kind !== info.kind) {
       if (a) { scene.remove(a.g); a.el.remove(); }
-      a = makePet(info); pets.set(info.name, a); a.outside = info.outside;
+      a = makePet(info); pets.set(info.name, a); a.outside = info.outside; a.with = info.with;
       const r = bigRoom(petRooms(a.outside)), pt = randIn(r); a.room = r.name; a.g.position.set(pt.x, 0, pt.z); a.g.rotation.y = rnd(0, 6);
-    } else if (a.outside !== info.outside) { a.outside = info.outside; sendPet(a); }
+    } else if (a.outside !== info.outside || a.with !== info.with) { a.outside = info.outside; a.with = info.with; a.path = []; if (!a.with) { showPet(a, true); sendPet(a); } }
+    a.el.textContent = (a.kind === 'dog' ? '\u{1F436} ' : '\u{1F431} ') + a.name;
   }
   for (const a of Array.from(pets.values())) if (!seen[a.name]) { scene.remove(a.g); a.el.remove(); pets.delete(a.name); }
 }
+function showPet(a, on) { a.g.visible = on; a.el.style.display = on ? '' : 'none'; }
+function petLeader(a) {   // the walker of the person a dog is with, or null
+  if (!a.with) return null;
+  for (const p of people.values()) if (norm(p.info.name) === norm(a.with)) return p;
+  return null;
+}
 function stepPet(a, dt, t) {
   const pos = a.g.position; let moving = false;
+  const lead = petLeader(a);
+  if (a.with) {   // with somebody: at their heels; gone with them when they're away
+    if (!lead || !lead.g.visible) { if (a.g.visible) showPet(a, false); return; }
+    if (!a.g.visible) { showPet(a, true); pos.set(lead.g.position.x + 1.4, 0, lead.g.position.z + .8); }
+    const want = { x: lead.g.position.x + 1.4, z: lead.g.position.z + .8 }, last = a.path[a.path.length - 1];
+    if (Math.hypot(want.x - pos.x, want.z - pos.z) > 2.2 && (!last || Math.hypot(last.x - want.x, last.z - want.z) > 1.5)) {
+      const r = roomAt(lead.g.position.x, lead.g.position.z); if (r) { a.room = r.name; routeTo(a, r, want); a.speed = 6.5; }
+    }
+  }
   if (a.path.length) {
     const w = a.path[0], dx = w.x - pos.x, dz = w.z - pos.z, d = Math.hypot(dx, dz), sp = a.speed * dt;
     if (d <= sp) { pos.x = w.x; pos.z = w.z; a.path.shift(); }
     else { pos.x += dx / d * sp; pos.z += dz / d * sp; moving = true;
       const want = Math.atan2(-dx, -dz); let diff = want - a.g.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); a.g.rotation.y += diff * Math.min(1, dt * 8); }
     if (!a.path.length) a.timer = rnd(3, a.kind === 'cat' ? 14 : 9);   // the cat naps longer
-  } else if ((a.timer -= dt) <= 0) {
+  } else if (!a.with && (a.timer -= dt) <= 0) {
     if (Math.random() < .4) sendPet(a);   // off to another room
     else { const r = H.rooms.find(function (q) { return q.name === a.room && pointIn(q, pos); }) || H.rooms.find(function (q) { return q.name === a.room; });
       if (r) { a.path = [randIn(r)]; a.speed = a.kind === 'dog' ? 3 : 2; } }
@@ -1007,11 +1029,11 @@ function stepPet(a, dt, t) {
   a.tail.rotation.z = a.kind === 'dog' ? Math.sin(t * 9 + a.phase) * .5 : Math.sin(t * 1.5 + a.phase) * .3;   // the wag
 }
 const pointIn = function (r, p) { return p.x >= r.x && p.x <= r.x + r.w && p.z >= r.z && p.z <= r.z + r.d; };
-function togglePet(name, out) {   // a tap on the TV: say it at once, then tell the hub
-  const o = petOver(); o[name] = out; setPetOver(o);
+function setPet(name, where) {   // a pick on the TV: inside | outside (the backyard) | with:Name. Say it at once, then tell the hub
+  const o = petOver(); o[name] = where; setPetOver(o);
   if (lastState) { renderList(lastState); if (built) renderPets(lastState); }
   if (lastSource === 'demo' || !window.FH.url()) return;
-  window.FH.post({ fh: 'pet', name: name, where: out ? 'outside' : 'inside' }).then(function (s) {
+  window.FH.post({ fh: 'pet', name: name, where: where }).then(function (s) {
     if (s && s.ok && s.people) { const q = petOver(); delete q[name]; setPetOver(q); lastSource = 'live'; renderMap(s); setTag('Saved · ' + hhmm(new Date())); }
     else setTag('\u26a0 Saved on this TV only: ' + ((s && s.error) || 'the hub said no'));
   }, function () { setTag('\u26a0 No connection: saved on this TV only'); });
@@ -1066,6 +1088,7 @@ function legs(from, r) {
 }
 // A picture for each thing a person can be doing, so a child who can't read yet can find it (King 12-18)
 const ICONS = [
+  [/^with /, '\u{1F465}'], [/(^|\s)school\b/, '\u{1F3EB}'], [/(^|\s)work\b/, '\u{1F4BC}'], [/store|shop|errand/, '\u{1F6D2}'],
   [/switch|nintendo/, '\u{1F3AE}'], [/\beat|breakfast|lunch|dinner|snack|meal/, '\u{1F37D}\uFE0F'], [/\bread|\bbook/, '\u{1F4D6}'],
   [/\barts?\b|craft|draw|color/, '\u{1F3A8}'], [/computer|laptop/, '\u{1F4BB}'], [/homework|school/, '\u{1F4DD}'], [/youtube/, '\u{1F4F1}'],
   [/bath|shower/, '\u{1F6C1}'], [/\btv\b|movie|\bshow\b|watch/, '\u{1F4FA}'], [/bike|scooter/, '\u{1F6B2}'], [/outside|yard/, '\u{1F333}'],
@@ -1113,8 +1136,8 @@ function renderList(state) {
   }
   const box = document.getElementById('pets'); box.innerHTML = '';   // the pets: tap a dog to say it went out or came in
   for (const a of petList(state)) {
-    const b = document.createElement('button'); b.className = 'petbtn' + (a.outside ? ' out' : ''); b.dataset.pet = a.name;
-    b.textContent = (a.kind === 'dog' ? '\u{1F436} ' : '\u{1F431} ') + a.name + ' \u00b7 ' + (a.outside ? '\u{1F333} Outside' : '\u{1F3E0} Inside');
+    const b = document.createElement('button'); b.className = 'petbtn' + (a.outside || a.with ? ' out' : ''); b.dataset.pet = a.name;
+    b.textContent = (a.kind === 'dog' ? '\u{1F436} ' : '\u{1F431} ') + a.name + ' \u00b7 ' + (a.with ? '\u{1F465} With ' + a.with : a.outside ? '\u{1F333} Backyard' : '\u{1F3E0} Inside');
     if (a.kind !== 'dog') b.disabled = true;   // the cat is always in
     box.appendChild(b);
   }
@@ -1122,12 +1145,31 @@ function renderList(state) {
 /* ---------------- the picker: tap "Doing now" next to a name ---------------- */
 const DEFAULT_STATUSES = ['Eating', 'Reading', 'Arts and crafts', 'On the computer', 'Homework', 'Switch in the living room', "Switch in the boys' room",
   'Switch in the corner room', 'Watching TV', 'TV in my room', 'YouTube', 'Bath or shower', 'Riding my bike', 'Outside', 'Resting'];
-let pickFor = null;
+const EXTRA_STATUSES = ['School', 'Work', 'At the store', 'Cleaning'];   // King 12-19, added to the Sheet's list when missing
+function statusList() {
+  const base = (lastState && lastState.settings && Array.isArray(lastState.settings.statuses) && lastState.settings.statuses.filter(String).length ?
+    lastState.settings.statuses : DEFAULT_STATUSES).map(String).filter(function (x) { return x.trim(); }).slice(0, 30);
+  const have = base.map(norm);
+  return base.concat(EXTRA_STATUSES.filter(function (x) { return have.indexOf(norm(x)) < 0; }));
+}
+// Away (school, work, the store) and "With <name>" (King 12-19). -> {away} | {follow: person} | null
+const AWAY_RX = /(^|\s)(school|work|store|shop|shopping|errands?|away)\b/;
+function whereAbout(info, depth) {
+  const cur = info.current || {}; if (cur.kind !== 'status') return null;
+  const t = norm(cur.chore || info.doing).replace(/[’']/g, '');
+  if (AWAY_RX.test(t) && !/^with /.test(t)) return { away: true };
+  const m = /^with (.+)$/.exec(t); if (!m || (depth || 0) > 3) return null;
+  const who = (lastPeople || []).find(function (q) { return q.id !== info.id && norm(q.name) === m[1]; }); if (!who) return null;
+  const up = whereAbout(who, (depth || 0) + 1);
+  if (up && up.follow && up.follow.id === info.id) return null;   // "with each other": they stay where they are
+  return up && up.away ? { away: true } : { follow: who };
+}
+let pickFor = null, pickPet = null;
 function openPicker(id) {
   const me = (lastPeople || []).find(function (p) { return p.id === id; }); if (!me) return;
   pickFor = id;
-  const list = (lastState && lastState.settings && Array.isArray(lastState.settings.statuses) && lastState.settings.statuses.filter(String).length ?
-    lastState.settings.statuses : DEFAULT_STATUSES).map(String).filter(function (x) { return x.trim(); }).slice(0, 30);
+  pickPet = null;
+  const list = statusList();
   document.getElementById('pkWho').textContent = (me.emoji ? me.emoji + ' ' : '') + (me.name || me.id) + ': what are you doing?';
   const grid = document.getElementById('pkGrid'); grid.innerHTML = '';
   const add = function (text, ic, label) {
@@ -1136,11 +1178,46 @@ function openPicker(id) {
     b.appendChild(e); b.appendChild(l); grid.appendChild(b);
   };
   for (const t of list) add(t, iconFor(t) || '\u{1F4AC}', t);
+  add('\u0001with', '\u{1F465}', 'With\u2026');   // then: who with
   add('', '\u{1F3E0}', 'Just around the house');   // clears it: they wander again
   document.getElementById('picker').classList.add('on');
 }
-function closePicker() { pickFor = null; document.getElementById('picker').classList.remove('on'); }
+// The second step of "With...": everyone else on the People tab (King 12-19: "with mom, with Tristan, or just select one of the people")
+function openWith(title, skipId, prefix) {
+  document.getElementById('pkWho').textContent = title;
+  const grid = document.getElementById('pkGrid'); grid.innerHTML = '';
+  for (const q of (lastPeople || [])) {
+    if (q.id === skipId) continue;
+    const b = document.createElement('button'); b.className = 'opt'; b.dataset.text = prefix + (q.name || q.id);
+    const e = document.createElement('span'); e.className = 'em'; e.textContent = q.emoji || '\u{1F464}';
+    const l = document.createElement('span'); l.textContent = q.name || q.id; b.appendChild(e); b.appendChild(l); grid.appendChild(b);
+  }
+  document.getElementById('picker').classList.add('on');
+}
+// A dog's button: inside, the backyard, or with somebody (King 12-19). "With" needs the newer script (state.pets[].with).
+function openPetPicker(name) {
+  const a = petList(lastState).find(function (x) { return x.name === name; }); if (!a) return;
+  pickFor = null; pickPet = name;
+  document.getElementById('pkWho').textContent = '\u{1F436} ' + name + ': where is ' + name + '?';
+  const grid = document.getElementById('pkGrid'); grid.innerHTML = '';
+  const add = function (text, ic, label, now) {
+    const b = document.createElement('button'); b.className = 'opt' + (now ? ' now' : ''); b.dataset.text = text;
+    const e = document.createElement('span'); e.className = 'em'; e.textContent = ic; const l = document.createElement('span'); l.textContent = label;
+    b.appendChild(e); b.appendChild(l); grid.appendChild(b);
+  };
+  add('inside', '\u{1F3E0}', 'Inside', !a.outside && !a.with);
+  add('outside', '\u{1F333}', 'Backyard', a.outside);
+  if (petWithOk()) add('\u0001with', '\u{1F465}', a.with ? 'With ' + a.with : 'With\u2026', !!a.with);
+  document.getElementById('picker').classList.add('on');
+}
+function closePicker() { pickFor = null; pickPet = null; document.getElementById('picker').classList.remove('on'); }
 function pick(text) {
+  if (pickPet) {
+    const pet = pickPet;
+    if (text === '\u0001with') { openWith('\u{1F436} ' + pet + ' is with\u2026', null, 'with:'); pickPet = pet; return; }
+    closePicker(); setPet(pet, text); return;
+  }
+  if (text === '\u0001with') { const me = (lastPeople || []).find(function (p) { return p.id === pickFor; }); openWith((me ? me.name : '') + ' is with\u2026', pickFor, 'With '); return; }
   const id = pickFor; closePicker(); if (!id) return;
   if (lastSource === 'demo') { demoPicks[id] = text; renderMap(demoState(demoTick)); return; }
   setTag('Saving\u2026');
@@ -1155,7 +1232,7 @@ document.getElementById('rows').addEventListener('click', function (e) { const c
 document.getElementById('rows').addEventListener('keydown', function (e) { const c = e.target.closest('.doing[data-id]'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPicker(c.dataset.id); } });
 document.getElementById('pets').addEventListener('click', function (e) {
   const b = e.target.closest('.petbtn'); if (!b || b.disabled) return;
-  const a = petList(lastState).find(function (x) { return x.name === b.dataset.pet; }); if (a) togglePet(a.name, !a.outside);
+  openPetPicker(b.dataset.pet);
 });
 document.getElementById('pkGrid').addEventListener('click', function (e) { const b = e.target.closest('.opt'); if (b) pick(b.dataset.text); });
 document.getElementById('pkX').addEventListener('click', closePicker);
@@ -1213,11 +1290,14 @@ function renderMap(state) {
   if (!built) return;
   const seen = {};
   let kidIdx = 0, parIdx = 0;
-  for (const info of state.people) {
-    const isKid = info.role !== 'parent', ki = isKid ? kidIdx : -1;
-    const r = roomFor(info, ki, isKid ? -1 : parIdx);
-    if (isKid) kidIdx++; else parIdx++;
+  const order = state.people.map(function (info, i) { return { info: info, i: i, wa: whereAbout(info) }; });
+  order.forEach(function (o) { if (o.info.role !== 'parent') o.ki = kidIdx++; else o.pi = parIdx++; });
+  order.sort(function (a, b) { return (a.wa && a.wa.follow ? 1 : 0) - (b.wa && b.wa.follow ? 1 : 0) || a.i - b.i; });   // followers after the ones they follow
+  for (const o of order) {
+    const info = o.info, isKid = info.role !== 'parent', ki = isKid ? o.ki : -1, wa = o.wa;
     seen[info.id] = true;
+    if (wa && (wa.away || wa.follow)) { awayOrFollow(info, ki, wa); continue; }
+    const r = roomFor(info, ki, isKid ? -1 : o.pi);
     const at = roomFor.spot(info), free = !at && isFree(info);
     const key = free ? 'roam' : r.name + (at ? '@' + at.name : '');   // a spot = one place in the room (dog bowls); 'roam' = nothing set
     const tr = at && isFinite(at.x) ? roomAt(at.x, at.z) || r : r;     // the part of the room the spot is in (the side yard)
@@ -1226,7 +1306,7 @@ function renderMap(state) {
       p = makePerson(info); p.room = r.name; p.key = key; p.fixed = !!at; p.spot = place(p, at, tr); p.roamAt = rnd(20, 40);
       p.g.position.set(p.spot.x, 0, p.spot.z); p.g.rotation.y = Math.PI;   // first sight: already there, facing us
     } else if (p.key !== key) {
-      p.key = key;
+      p.key = key; p.follow = null; backFromAway(p);
       if (free) { p.fixed = false; p.roamAt = rnd(6, 15); }   // just finished: stay put a little, then wander
       else { p.room = r.name; p.fixed = !!at; p.spot = place(p, at, tr); routeTo(p, tr, p.spot, at && at.via); }
     }
@@ -1236,6 +1316,42 @@ function renderMap(state) {
   }
   for (const p of Array.from(people.values())) if (!seen[p.id]) removePerson(p);
   renderPets(state);
+}
+// Away (school, work, the store): walk out the front door, then off the map. With someone: at their side. (King 12-19)
+function frontWalk() {
+  const L = (H.links || []).find(function (l) { return !l.d.seam && l.rooms.some(function (r) { return norm(r.name) === 'outside'; }) && l.rooms.some(function (r) { return !isOutdoor(r); }); });
+  if (!L) { const o = H.rooms.find(isOutdoor) || H.rooms[0]; return { room: o, door: { x: o.x + o.w / 2, z: o.z + o.d / 2 }, out: { x: o.x + o.w / 2, z: o.z + o.d / 2 } }; }
+  const o = L.rooms.find(function (r) { return norm(r.name) === 'outside'; });
+  const pt = inside(L.d, o); return { room: o, door: { x: L.d.x, z: L.d.z }, out: { x: pt.x + (pt.x - L.d.x) * 2, z: pt.z + (pt.z - L.d.z) * 2 } };
+}
+function showPerson(p, on) { p.g.visible = on; p.el.style.display = on ? '' : 'none'; }
+function backFromAway(p) {   // home again: in at the front door
+  if (p.g.visible) return;
+  const fw = frontWalk(); p.g.position.set(fw.out.x, 0, fw.out.z); p.path = []; showPerson(p, true);
+}
+function awayOrFollow(info, ki, wa) {
+  let p = people.get(info.id);
+  const key = wa.away ? 'away' : 'with:' + wa.follow.id;
+  if (!p) {
+    p = makePerson(info); p.key = key; p.roamAt = rnd(20, 40);
+    const fw = frontWalk(); p.room = fw.room.name; p.spot = fw.out; p.g.position.set(fw.out.x, 0, fw.out.z);
+    if (wa.away) showPerson(p, false);
+  } else if (p.key !== key) {
+    p.key = key;
+    if (wa.away) { if (p.g.visible) { const fw = frontWalk(); p.room = fw.room.name; p.spot = fw.out; routeTo(p, fw.room, fw.out); p.goingAway = true; } }
+    else backFromAway(p);
+  }
+  p.follow = wa.follow ? wa.follow.id : null; p.roam = false; p.fixed = !!p.follow; p.kidIdx = ki;
+  if (info.color && p.info.color !== info.color) { p.shirt.color.set(info.color); p.ring.material.color.set(info.color); }
+  p.info = info; setLabel(p, info);
+}
+function followStep(p) {   // keep beside the person they're with
+  const lead = people.get(p.follow); if (!lead || lead === p) return;
+  if (!lead.g.visible) return;
+  const want = { x: lead.g.position.x - 1.6, z: lead.g.position.z + .4 }, pos = p.g.position, last = p.path[p.path.length - 1];
+  if (Math.hypot(want.x - pos.x, want.z - pos.z) > 2.4 && (!last || Math.hypot(last.x - want.x, last.z - want.z) > 1.5)) {
+    const r = roomAt(lead.g.position.x, lead.g.position.z); if (r) { p.room = r.name; p.spot = want; routeTo(p, r, want); }
+  }
 }
 // Where a person with nothing set wanders next (King 12-18): the living room, the kitchen, or their own room
 function roamPick(p) {
@@ -1251,10 +1367,10 @@ window.__mapDebug = function () {
     people: Array.from(people.values()).map(function (p) {
       return { id: p.id, name: p.info.name, room: p.room, key: p.key, caption: p.cap.textContent, walking: p.path.length > 0 || p.pause > 0,
                x: +p.g.position.x.toFixed(2), z: +p.g.position.z.toFixed(2), inRoom: (roomAt(p.g.position.x, p.g.position.z) || {}).name || '',
-               roam: !!p.roam, stopped: !!p.stopped, spot: p.spot };
+               roam: !!p.roam, stopped: !!p.stopped, spot: p.spot, visible: p.g.visible, follow: p.follow || '' };
     }),
     pets: Array.from(pets.values()).map(function (a) {
-      return { name: a.name, kind: a.kind, outside: a.outside, x: +a.g.position.x.toFixed(2), z: +a.g.position.z.toFixed(2),
+      return { name: a.name, kind: a.kind, outside: a.outside, with: a.with || '', visible: a.g.visible, x: +a.g.position.x.toFixed(2), z: +a.g.position.z.toFixed(2),
                inRoom: (roomAt(a.g.position.x, a.g.position.z) || {}).name || '', walking: a.path.length > 0 };
     }) };
 };
@@ -1262,6 +1378,9 @@ window.__mapDebug = function () {
 function step(p, dt, t) {
   const pos = p.g.position;
   let moving = false;
+  if (!p.g.visible) return;   // away
+  if (p.follow) followStep(p);
+  if (p.key === 'away' && p.goingAway && !p.path.length && !(p.pause > 0)) { p.goingAway = false; showPerson(p, false); return; }
   if (p.pause > 0) p.pause -= dt;   // a stop on the way (grabbing the kitchen trash bag)
   else if (p.path.length) {
     const w = p.path[0], dx = w.x - pos.x, dz = w.z - pos.z, d = Math.hypot(dx, dz), sp = p.speed * dt;
@@ -1293,6 +1412,7 @@ const v = new THREE.Vector3(), clock = new THREE.Clock(); let T = 0;
 function placeLabels() {
   const W = innerWidth, Hh = innerHeight, boxes = [];
   for (const p of people.values()) {
+    if (!p.g.visible) continue;
     v.set(p.g.position.x, p.g.position.y + p.head, p.g.position.z).project(camera);
     boxes.push({ p: p, x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * Hh, w: p.el.offsetWidth || 100, h: p.el.offsetHeight || 40 });
   }
@@ -1307,6 +1427,7 @@ function placeLabels() {
   }
   for (const b of boxes) { b.p.el.style.left = b.x.toFixed(1) + 'px'; b.p.el.style.top = Math.max(b.h, b.y).toFixed(1) + 'px'; }
   for (const a of pets.values()) {
+    if (!a.g.visible) continue;
     v.set(a.g.position.x, a.head, a.g.position.z).project(camera);
     a.el.style.left = ((v.x + 1) / 2 * W).toFixed(1) + 'px'; a.el.style.top = ((1 - v.y) / 2 * Hh).toFixed(1) + 'px';
   }

@@ -816,15 +816,34 @@
       give.ref = ''; $('gWhy').value = ''; $('gCoins').value = '1'; setDir(1); renderGive();
     });
   }
+  // King 12-19: School, Work, At the store and Cleaning are always offered, plus "With..." then a name from the People tab.
+  var EXTRA_STATUSES = ['School', 'Work', 'At the store', 'Cleaning'];
+  function statusList(st) {
+    var base = ((st && st.settings && st.settings.statuses) || []).map(function (t) { return String(t).trim(); }).filter(function (t) { return t; });
+    var low = base.map(function (t) { return t.toLowerCase(); });
+    EXTRA_STATUSES.forEach(function (t) { if (low.indexOf(t.toLowerCase()) < 0) base.push(t); });
+    return base;
+  }
+  function othersOf(st, id) { return ((st && st.people) || []).filter(function (q) { return q.id !== id && q.name; }); }
   // King 12-19: change what anyone is doing from here too. A pick shows on the TV at once, chores or not.
   function doingPick(p) {
     var lab = el('label', 'doingpick', 'Doing now'), sel = el('select');
-    var list = ((state && state.settings && state.settings.statuses) || []).map(String).filter(function (t) { return t.trim(); });
-    var opts = [''].concat(list); if (p.doing && opts.indexOf(p.doing) < 0) opts.push(p.doing);
-    opts.forEach(function (t) { var o = el('option', '', t || (p.role === 'kid' ? 'Nothing picked (TV shows chores)' : 'Nothing picked')); o.value = t; if (t === (p.doing || '')) o.selected = true; sel.appendChild(o); });
+    var withs = othersOf(state, p.id).map(function (q) { return 'With ' + q.name; });
+    var isWith = /^with /i.test(p.doing || '');
+    var opts = [''].concat(statusList(state)); if (p.doing && !isWith && opts.indexOf(p.doing) < 0) opts.push(p.doing);
+    opts.push('\u0001with');
+    opts.forEach(function (t) {
+      var o = el('option', '', t === '\u0001with' ? 'With...' : t || (p.role === 'kid' ? 'Nothing picked (TV shows chores)' : 'Nothing picked')); o.value = t;
+      if (t === '\u0001with' ? isWith : t === (p.doing || '')) o.selected = true; sel.appendChild(o);
+    });
     sel.setAttribute('data-doing', p.name);
-    sel.onchange = function () { sel.disabled = true; send({fh: 'status', person: p.id, text: sel.value}).then(function (s) { if (!s) sel.disabled = false; }); };
-    lab.appendChild(sel); return lab;
+    var who = el('select'); who.setAttribute('data-doing', p.name + ' with'); who.style.display = isWith ? '' : 'none';   // the second drop-down: with whom
+    var none = el('option', '', 'Who with?'); none.value = ''; who.appendChild(none);
+    withs.forEach(function (t) { var o = el('option', '', t.slice(5)); o.value = t; if (t === p.doing) o.selected = true; who.appendChild(o); });
+    var save = function (text) { sel.disabled = who.disabled = true; send({fh: 'status', person: p.id, text: text}).then(function (s) { if (!s) sel.disabled = who.disabled = false; }); };
+    sel.onchange = function () { if (sel.value === '\u0001with') { who.style.display = ''; who.focus(); return; } who.style.display = 'none'; save(sel.value); };
+    who.onchange = function () { if (who.value) save(who.value); };
+    lab.appendChild(sel); lab.appendChild(who); return lab;
   }
   function renderToday() {
     if (document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-doing') !== null) return;   // don't redraw under an open pick
