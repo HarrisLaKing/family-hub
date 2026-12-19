@@ -14,8 +14,8 @@ html, body { margin: 0; padding: 0; }
 body { background: #FBF8F1; color: #222; font-family: "Trebuchet MS", "Helvetica Neue", Arial, sans-serif; font-size: 20px; line-height: 1.3; overflow-x: hidden; }
 button { font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .wrap { max-width: 820px; margin: 0 auto; padding: 12px 14px 40px; }
-h1 { font-size: 34px; margin: 10px 0 14px; text-align: center; }
-h2 { font-size: 26px; margin: 22px 0 10px; }
+h1 { font-size: 34px; margin: 10px 0 14px; text-align: center; color: #2d4a3e; }
+h2 { font-size: 26px; margin: 22px 0 10px; color: #2d4a3e; }
 .note { background: #fff3cd; border: 3px solid #e0b100; border-radius: 14px; padding: 12px 16px; margin: 10px 0; font-size: 22px; }
 .note.bad { background: #fde2e2; border-color: #c0392b; }
 .hidden { display: none; }
@@ -72,6 +72,9 @@ h2 { font-size: 26px; margin: 22px 0 10px; }
 .grownups { display: block; width: 220px; margin: 28px auto 0; padding: 12px; text-align: center; background: #2d4a3e; color: #fff; border-radius: 14px;
   text-decoration: none; font-weight: bold; font-size: 20px; }
 .grownups i { font-style: normal; margin-right: 8px; }
+.bottom { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 28px; }
+.bottom .grownups { margin: 6px 8px; width: 200px; }
+.grownups.mine { background: #2e7d32; }
 
 @media (max-width: 480px) {
   body { font-size: 18px; }
@@ -124,29 +127,174 @@ h2 { font-size: 26px; margin: 22px 0 10px; }
   </div>
   <h2>Play and learn</h2>
   <div class="links">
-    <a href="https://harrislaking.github.io/math-climb/"><i>&#10133;</i>Math Climb</a>
+    <a href="https://harrislaking.github.io/math-climb/"><i>&#129495;</i>Math Climb</a>
     <a href="https://harrislaking.github.io/home-ar/"><i>&#128218;</i>Home AR</a>
-    <a href="https://harrislaking.github.io/family-pad/"><i>&#127912;</i>Family Pad</a>
-    <a href="https://harrislaking.github.io/hiders-underground/"><i>&#128270;</i>Hider's Underground</a>
-    <a href="https://harrislaking.github.io/jon-barry-tap/"><i>&#9889;</i>Jon Barry Tap Battle</a>
+    <a href="https://harrislaking.github.io/family-pad/"><i>&#127969;</i>Family Pad</a>
+    <a href="https://harrislaking.github.io/hiders-underground/"><i>&#128371;&#65039;</i>Hider's Underground</a>
+    <a href="https://harrislaking.github.io/jon-barry-tap/"><i>&#128074;</i>Jon Barry Tap Battle</a>
+    <a href="https://harrislaking.github.io/relativity-climb/"><i>&#128640;</i>Relativity Climb</a>
   </div>
-  <a id="grownups" class="grownups" href="parents.html"><i>&#128274;</i>Grown-ups</a>
+  <div class="bottom">
+    <a id="mypage" class="grownups mine" href="me.html"><i>&#128100;</i>My page</a>
+    <a id="grownups" class="grownups" href="parents.html"><i>&#128274;</i>Grown-ups</a>
+  </div>
 </div>
 <script>
-/* FH-HUB START — Family Hub client, v1. Canonical copy: kids-learning/family-hub/site/hub.js.
+/* FH-HUB START — Family Hub client, v3. Canonical copy: kids-learning/family-hub/site/hub.js.
    Apps on harrislaking.github.io share one origin, so they share localStorage: the person picked on the
-   kids' page, the hub link and the send queue are the same in every app. Copy this block whole. */
+   kids' page, the hub link and the send queue are the same in every app. Copy this block whole, and put
+   it before the app's own script: in Guest it moves the app's saves to throwaway keys before the app reads them. */
 (function (root) {
-  var BUILT_IN = '';   // the Sheet's /exec link; set once King deploys (FH contract, CONTRACT.md)
+  var BUILT_IN = 'https://script.google.com/macros/s/AKfycbzmtHhJz4VU6iSlVce2WvmE37QGOrpBY1ui-MPrVipN4UWlimKHy851SIP23vbZmwiPbQ/exec';   // the Sheet's /exec link; set once King deploys (FH contract, CONTRACT.md)
   var K = {url: 'fh.url', person: 'fh.person', queue: 'fh.queue', last: 'fh.last'};
+  var S = {session: 'fh.session', mode: 'fh.mode', skip: 'fh.skip', go: 'fh.go'}, G = 'fh.guest.';
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+  function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { return null; } }
   function q() { try { return JSON.parse(ls(K.queue) || '[]'); } catch (e) { return []; } }
   (function () { var m = /[?&]hub=([^&]+)/.exec(root.location ? root.location.search : ''); if (m) ls(K.url, decodeURIComponent(m[1])); })();
+
+  // Guest (King 12-18): play fully, nothing kept. The app's own saves go to fh.guest.* keys, which are
+  // wiped when Guest starts and on every normal page load, so a crash in Guest never touches a real save.
+  // Saves on the Sheet (King 12-18: "everything should go to a Google Sheet so no matter what device they are on
+  // it's saved everywhere"): an app with <meta name="fh-sync" content="<app id>" data-keys="<key prefix>,..."> before
+  // this block keeps a signed-in kid's save under fh.p.<kid id>.<key> on the device (two kids on one tablet never mix)
+  // and on the Sheet's Saves tab, so it follows the kid. With nobody signed in, the app uses its old keys as before.
+  var GUEST = ss(S.mode) === 'guest', P = root.Storage && root.Storage.prototype, raw = null;
+  if (P) raw = {get: P.getItem, set: P.setItem, rm: P.removeItem, key: P.key, clear: P.clear};
+  var SYNC = (function () { try { var m = document.querySelector('meta[name="fh-sync"]'); if (!m) return null;
+    return {app: m.getAttribute('content'), keys: String(m.getAttribute('data-keys') || '').split(',').filter(function (k) { return k; })}; } catch (e) { return null; } })();
+  var ME = (!GUEST && SYNC && raw) ? sess() : null; if (ME && !ME.id) ME = null;
+  var PX = ME ? 'fh.p.' + ME.id + '.' : '', SYNCED = ss('fh.synced'); ss('fh.synced', null);
+  function ours(k) { if (!SYNC) return false; for (var i = 0; i < SYNC.keys.length; i++) if (k.indexOf(SYNC.keys[i]) === 0) return true; return false; }
+  function allKeys() { var o = []; try { for (var i = 0; i < localStorage.length; i++) o.push(raw.key.call(localStorage, i)); } catch (e) {} return o; }
+  function wipeGuest() {
+    try { var ks = allKeys().filter(function (k) { return k && k.indexOf(G) === 0; });
+      for (var i = 0; i < ks.length; i++) raw.rm.call(localStorage, ks[i]); } catch (e) {}
+  }
+  if (raw && (GUEST || PX)) {
+    var isLs = function (st) { try { return st === root.localStorage; } catch (e) { return false; } };
+    var map = function (st, k) { k = String(k); if (!isLs(st) || k.indexOf('fh.') === 0) return k; if (GUEST) return G + k; return ours(k) ? PX + k : k; };
+    P.getItem = function (k) { return raw.get.call(this, map(this, k)); };
+    P.setItem = function (k, v) { var m = map(this, k); if (HOLD && PX && m !== String(k)) return; var r = raw.set.call(this, m, v); if (PX && m !== String(k)) changed(String(k)); return r; };
+    P.removeItem = function (k) { var m = map(this, k); if (HOLD && PX && m !== String(k)) return; var r = raw.rm.call(this, m); if (PX && m !== String(k)) changed(String(k)); return r; };
+    P.clear = function () {   // never the real saves or fh.*; signed in, only this kid's keys for this app
+      if (!isLs(this)) return raw.clear.call(this);
+      if (GUEST) return wipeGuest();
+      if (HOLD) return;   // a reload into the newer copy is coming: keep it
+      allKeys().forEach(function (k) { if (k && k.indexOf(PX) === 0 && ours(k.slice(PX.length))) { raw.rm.call(localStorage, k); changed(k.slice(PX.length)); } });
+    };
+  }
+  if (raw && !GUEST) wipeGuest();
+
+  // The sync. Rules: never send before the Sheet's copy was read on this device (a new or offline device can't
+  // write an empty game over real progress); each write names the rev it started from, and the Sheet refuses a
+  // stale one and sends its newer copy back; the old device save is copied to a kid once, never moved or deleted.
+  function metaKey(id) { return 'fh.p.' + id + '.~' + SYNC.app; }
+  function meta(id) { var m = null; try { m = JSON.parse(raw.get.call(localStorage, metaKey(id)) || 'null'); } catch (e) {}
+    m = m || {}; m.rev = m.rev || {}; m.dirty = m.dirty || {}; return m; }
+  function keepMeta(id, m) { try { raw.set.call(localStorage, metaKey(id), JSON.stringify(m)); } catch (e) {} }
+  function put(k, v) { if (v === null || v === undefined) raw.rm.call(localStorage, k); else raw.set.call(localStorage, k, v); }
+  var pushT = null, pushAt = 0, pushing = false, OFF = false, HOLD = false;   // OFF: the Sheet refused this tab's PIN; HOLD: a reload is coming
+  // Send 4 s after the last change, but never more than 15 s after the first one (a game that saves every second still sends).
+  function soon() { if (document.hidden) return;   // a tablet left on with the screen off stays quiet; it reads first when it is looked at again
+    var now = Date.now(); if (!pushAt) pushAt = now + 15000; clearTimeout(pushT);
+    pushT = setTimeout(function () { pushAt = 0; push(); }, Math.max(0, Math.min(4000, pushAt - now))); }
+  function changed(k) { if (HOLD) return; var m = meta(ME.id); m.dirty[k] = 1; keepMeta(ME.id, m); soon(); }
+  // m.sent[key] = the last 3 sends of that key from this device: [{v, b}], value and the rev it started from. If an
+  // answer never came back (the leaving send, a dropped line), the Sheet later shows one of them at rev b+1: that is
+  // this device's own write, not another device's, so it is adopted and not rolled back.
+  function print(v) { if (v === null || v === undefined) return '-'; var h = 0x811c9dc5;   // a short fingerprint, not the save itself
+    for (var i = 0; i < v.length; i++) { h ^= v.charCodeAt(i); h = (h + (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24)) >>> 0; } return h.toString(36) + '.' + v.length; }
+  function mine(m, k, value, rev) { var t = (m.sent && m.sent[k]) || [], f = print(value);
+    if ((m.rev[k] || 0) >= rev) return true;   // another tab on this device already took that rev for this kid
+    for (var i = 0; i < t.length; i++) if (t[i].v === f && rev === t[i].b + 1) return true; return false; }
+  // list = the Sheet's saves for this kid and app, or null when it could not be reached. Says whether anything changed.
+  function take(id, list) {
+    var m = meta(id), px = 'fh.p.' + id + '.', ch = false, onSheet = {}; m.sent = m.sent || {};
+    (list || []).forEach(function (s) {
+      if (!s || !ours(String(s.key))) return; onSheet[s.key] = 1;
+      var here = raw.get.call(localStorage, px + s.key);
+      if (m.pulled && s.rev > (m.rev[s.key] || 0) && mine(m, s.key, s.value, s.rev)) {   // our own send landed
+        m.rev[s.key] = s.rev; if (here === s.value) delete m.dirty[s.key];
+      } else if (!m.pulled || s.rev > (m.rev[s.key] || 0)) {   // first read here, or newer on the Sheet: the Sheet's copy wins
+        if (here !== s.value) { put(px + s.key, s.value); ch = true; }
+        m.rev[s.key] = s.rev; delete m.dirty[s.key]; delete m.sent[s.key];
+      }
+    });
+    if (!m.inherited) {   // first sign-in on this device: a copy of the device's old save, where the Sheet has none
+      allKeys().forEach(function (k) {
+        if (k && k.indexOf('fh.') !== 0 && ours(k) && !onSheet[k] && raw.get.call(localStorage, px + k) === null) {
+          raw.set.call(localStorage, px + k, raw.get.call(localStorage, k)); m.dirty[k] = 1; ch = true; }
+      });
+      m.inherited = true;
+    }
+    if (list) m.pulled = true;
+    keepMeta(id, m); return ch;
+  }
+  function timed(pr, ms) { return new Promise(function (ok, no) { var t = setTimeout(function () { no(new Error('timeout')); }, ms); pr.then(function (v) { clearTimeout(t); ok(v); }, function (e) { clearTimeout(t); no(e); }); }); }
+  // Read this kid's saves from the Sheet: resolves true / false (changed), or null when the Sheet was not reached.
+  function pull(p) {
+    if (!SYNC || !raw || !FH.url()) return Promise.resolve(null);
+    return timed(FH.post({fh: 'saves', person: p.id, app: SYNC.app}), 15000).then(function (s) {
+      if (s && !s.ok && /PIN/.test(s.error || '')) { OFF = true; if (/^wrong/.test(s.error)) FH.signOut(); }   // locked: keep the kid signed in
+      return s && s.ok ? take(p.id, s.saves || []) : null; }, function () { return null; });
+  }
+  var FH_SAVE_MAX = 45000, SEND_MAX = 95000, LEAVE_MAX = 60000;   // a Sheets cell holds 50,000; the script takes 100,000; a leaving send 64 KB
+  function push(leaving) {
+    if (!ME || OFF || HOLD || !FH.url() || (pushing && !leaving)) return;
+    var m = meta(ME.id); if (!m.pulled) return; m.sent = m.sent || {};
+    var list = []; Object.keys(m.dirty).forEach(function (k) { var v = raw.get.call(localStorage, PX + k);
+      if (v !== null && v.length > FH_SAVE_MAX) return;   // too big for one cell: it stays on this device only
+      list.push({key: k, value: v, base: m.rev[k] || 0}); });
+    if (!list.length) return;
+    // Size is counted as sent (quotes and \ double once written as JSON); what does not fit goes next round.
+    var batch = [], size = 200; list.forEach(function (e) { var n = JSON.stringify(e).length + 1;
+      if (batch.length < 20 && (!batch.length || size + n <= SEND_MAX)) { batch.push(e); size += n; } });
+    var x = {fh: 'save', person: ME.id, app: SYNC.app, saves: batch}; if (ME.pin) x.pin = ME.pin;
+    var body = JSON.stringify(x);
+    batch.forEach(function (e) { var t = Array.isArray(m.sent[e.key]) ? m.sent[e.key] : [];
+      t.push({v: print(e.value), b: e.base}); m.sent[e.key] = t.slice(-3); }); keepMeta(ME.id, m);
+    if (leaving) {
+      if (body.length * 3 > LEAVE_MAX && new Blob([body]).size > LEAVE_MAX) return;   // too big to send on the way out: it goes next visit
+      try { fetch(FH.url(), {method: 'POST', body: body, keepalive: true})['catch'](function () {}); } catch (e) {} return; }
+    pushing = true;
+    fetch(FH.url(), {method: 'POST', redirect: 'follow', body: body}).then(function (r) { return r.json(); }).then(function (s) {
+      pushing = false; if (!s || !s.ok) { if (s && /PIN/.test(s.error || '')) { OFF = true; if (/^wrong/.test(s.error)) FH.signOut(); } else if (s && /busy|script error/.test(s.error || '')) soon(); else if (s) OFF = true; return; }   // retry only what can pass later
+      var m2 = meta(ME.id), back = false; m2.sent = m2.sent || {};
+      (s.results || []).forEach(function (r, i) {
+        var sent = x.saves[i]; if (!sent || !r || r.key !== sent.key) return;
+        var here = raw.get.call(localStorage, PX + r.key);
+        if (r.stale && mine(m2, r.key, r.value, r.rev)) {   // an earlier send of ours landed after all: keep playing, send again from there
+          m2.rev[r.key] = Math.max(m2.rev[r.key] || 0, r.rev); if (here === r.value) delete m2.dirty[r.key];
+        } else if (r.stale) { if (here !== r.value) { put(PX + r.key, r.value); back = true; } m2.rev[r.key] = r.rev; delete m2.dirty[r.key]; delete m2.sent[r.key]; }
+        else if (r.rev) { m2.rev[r.key] = Math.max(m2.rev[r.key] || 0, r.rev); if (here === sent.value) delete m2.dirty[r.key]; }
+      });
+      keepMeta(ME.id, m2);
+      if (back) newer();   // another device was ahead: play from its copy
+      else if (Object.keys(m2.dirty).length) soon();
+    }, function () { pushing = false; });   // offline: it stays dirty and goes on the next change, look, or 'online'
+  }
+  // Reload into the newer copy. Never twice within 10 seconds (two devices can't bounce a page in a loop): inside that
+  // window the reload waits, and the running game's writes are held back so its old state can't go over the newer copy.
+  function newer() { var wait = SYNCED ? 10000 - (Date.now() - (+SYNCED || 0)) : 0;
+    HOLD = true; clearTimeout(pushT);
+    setTimeout(function () { ss('fh.synced', String(Date.now())); again(); }, Math.max(0, wait)); }
+
+  function sess() { try { return JSON.parse(ss(S.session) || 'null'); } catch (e) { return null; } }
+  var NOCOIN = {learn: 1, spend: 1, done: 1, status: 1, mine: 1, save: 1, saves: 1};
   var FH = {
     url: function () { return ls(K.url) || BUILT_IN; },
-    person: function () { try { return JSON.parse(ls(K.person) || 'null'); } catch (e) { return null; } },   // {id, name}
+    guest: function () { return GUEST; },
+    session: function () { return GUEST ? null : sess(); },   // who signed in on this tab: {id, name} (or {id:''} = no hub)
+    // {id, name}: in Guest nobody (no coins in or out); else this tab's sign-in, else the device's last pick.
+    person: function () {
+      if (GUEST) return null;
+      var s = sess(); if (s) return s.id ? {id: s.id, name: s.name} : null;
+      try { return JSON.parse(ls(K.person) || 'null'); } catch (e) { return null; }
+    },
     setPerson: function (p) { ls(K.person, p ? JSON.stringify({id: p.id, name: p.name}) : null); },
     last: function () { try { return JSON.parse(ls(K.last) || 'null'); } catch (e) { return null; } },   // last state seen (offline)
+    kids: function () { var s = FH.last(); return s && s.people ? s.people.filter(function (p) { return p.role === 'kid'; }) : []; },
     state: function () {
       var u = FH.url(); if (!u) return Promise.reject(new Error('no hub link'));
       return fetch(u + (u.indexOf('?') < 0 ? '?' : '&') + 'fh=state', {redirect: 'follow'}).then(function (r) { return r.json(); })
@@ -156,6 +304,8 @@ h2 { font-size: 26px; margin: 22px 0 10px; }
     post: function (x) {
       var u = FH.url(); if (!u) return Promise.reject(new Error('no hub link'));
       x.fh = x.fh || x.action;
+      if (GUEST && NOCOIN[x.fh]) return Promise.resolve({ok: false, error: 'Guest: nothing is saved'});
+      var s0 = sess(); if (s0 && s0.pin && x.person === s0.id && x.pin === undefined) x.pin = s0.pin;
       return fetch(u, {method: 'POST', redirect: 'follow', body: JSON.stringify(x)}).then(function (r) { return r.json(); })
         .then(function (s) { if (s && s.ok && s.people) ls(K.last, JSON.stringify(s)); return s; });
     },
@@ -167,8 +317,9 @@ h2 { font-size: 26px; margin: 22px 0 10px; }
     },
     flush: function () {
       var list = q(); if (!list.length || !FH.url() || (root.navigator && root.navigator.onLine === false)) return Promise.resolve();
-      var x = list[0];
-      return FH.post(x).then(function (s) {
+      var x = list[0], u = FH.url();
+      return fetch(u, {method: 'POST', redirect: 'follow', body: JSON.stringify(x)}).then(function (r) { return r.json(); }).then(function (s) {
+        if (s && s.ok && s.people) ls(K.last, JSON.stringify(s));
         var rest = q().filter(function (y) { return !(y.at === x.at && y.ref === x.ref); }); ls(K.queue, JSON.stringify(rest));
         if (rest.length) return FH.flush();
       }, function () {});
@@ -177,14 +328,200 @@ h2 { font-size: 26px; margin: 22px 0 10px; }
       var me = (s.people || []).filter(function (o) { return o.id === p.id; })[0]; return me ? me.coins : null; },
     // Spend: needs the network (the Sheet holds the balance). Resolves {ok, coins} or {ok:false, error}.
     spend: function (app, coins, item) {
-      var p = FH.person(); if (!p) return Promise.resolve({ok: false, error: 'pick who you are on the Family Hub page'});
+      var p = FH.person(); if (!p) return Promise.resolve({ok: false, error: GUEST ? 'Guest: coins are off' : 'pick who you are on the Family Hub page'});
       return FH.post({fh: 'spend', person: p.id, app: app, coins: coins, item: item}).then(function (s) {
         var me = s.people ? s.people.filter(function (o) { return o.id === p.id; })[0] : null;
         return {ok: !!s.ok, error: s.error, coins: me ? me.coins : null};
       }, function () { return {ok: false, error: 'no connection'}; });
-    }
+    },
+    // Sign a kid in on this tab. A kid with a PIN on the People tab must type it; the Sheet checks it.
+    signIn: function (p, pin) {
+      function keep() { ss(S.session, JSON.stringify(p.hasPin ? {id: p.id, name: p.name, pin: String(pin)} : {id: p.id, name: p.name})); FH.setPerson(p); return {ok: true}; }
+      if (!p.hasPin) return Promise.resolve(keep());
+      if (!FH.url()) return Promise.resolve({ok: false, error: 'no hub link'});
+      return FH.post({fh: 'kid', person: p.id, pin: String(pin)}).then(function (s) {
+        return s && s.kidOk ? keep() : {ok: false, error: (s && s.error) || 'that did not work'};
+      }, function () { return {ok: false, error: 'No connection. Try again, or play as Guest.'}; });
+    },
+    signOut: function () { ss(S.session, null); ss(S.go, null); },
+    // The kids' page calls this when a signed-in kid taps a game (King 12-19: skip the second "Play as"). The next
+    // game opened on this tab within 10 minutes starts as that kid; any later one asks again.
+    fromHub: function () { ss(S.go, String(Date.now())); },
+    endGuest: function () { ss(S.mode, null); wipeGuest(); },
+    startGuest: function () { goGuest(); },   // for an app with its own sign-in (Home AR): a Guest button there
+    gate: function (opts) { opts = opts || {}; if (!root.document) return; if (document.body) gate(opts); else document.addEventListener('DOMContentLoaded', function () { gate(opts); }); },
+    askPin: function (p, cb) { pinPad(p, function (ok) { close(); if (cb) cb(ok); }); }
   };
+
+  /* ---- The sign-in screen: before every activity, "who is playing?" with the kids and Guest ---- */
+  var CSS = '.fhg{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;background:#2d4a3e;color:#fff;overflow:auto;' +
+    'font:20px/1.3 "Trebuchet MS",Arial,sans-serif;text-align:center;-webkit-tap-highlight-color:transparent}' +
+    '.fhg *{box-sizing:border-box}.fhg h2{font:bold 32px "Trebuchet MS",Arial,sans-serif;color:#fff;text-shadow:none;letter-spacing:normal;text-transform:none;margin:22px 10px 4px}.fhg p{font:16px "Trebuchet MS",Arial,sans-serif;text-shadow:none;margin:4px 10px 14px;color:#cfe3d6}' +
+    '.fhg-row{display:flex;flex-wrap:wrap;justify-content:center;padding:0 8px}' +
+    '.fhg button{font:inherit;font-weight:bold;cursor:pointer;border:0;border-radius:18px;color:#fff;margin:7px;box-shadow:0 4px 0 rgba(0,0,0,.35)}' +
+    '.fhg button:active{transform:translateY(3px);-webkit-transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.35)}' +
+    '.fhg .fhg-kid{width:160px;min-height:130px;font-size:24px;padding:10px 6px}.fhg-kid i{display:block;font-style:normal;font-size:40px;margin-bottom:6px}' +
+    '.fhg-kid.fhg-me{outline:5px solid #ffd54a;outline-offset:2px}' +
+    '.fhg .fhg-go{display:block;margin:10px auto;min-width:280px;padding:16px 22px;font-size:28px;background:#2e7d32}' +
+    '.fhg .fhg-guest{min-width:240px;padding:14px 18px;font-size:24px;background:#6a4fb3}.fhg-guest small{display:block;font-size:16px;font-weight:normal}' +
+    '.fhg .fhg-x{background:#555;font-size:20px;padding:10px 18px}.fhg-msg{min-height:28px;color:#ffd0d0;font-weight:bold}' +
+    '.fhg-dots{font-size:44px;letter-spacing:10px;min-height:56px}.fhg-pad{display:flex;flex-wrap:wrap;justify-content:center;max-width:330px;margin:0 auto}' +
+    '.fhg .fhg-pad button{width:88px;height:76px;font-size:32px;background:#37474f}.fhg-pad .fhg-ok{background:#2e7d32}' +
+    '.fhg .fhg-home{display:inline-block;margin:18px 0 30px;padding:12px 24px;border-radius:18px;background:#FBF8F1;color:#2d4a3e;font-weight:bold;font-size:22px;text-decoration:none;box-shadow:0 4px 0 rgba(0,0,0,.35)}' +
+    '.fhg-bar{position:fixed;z-index:2147482999;white-space:nowrap;font-size:0}' +
+    '.fhg-tag,.fhg-hub{display:inline-block;vertical-align:top;font:bold 15px/1.2 "Trebuchet MS",Arial,sans-serif;background:rgba(0,0,0,.55);color:#fff;border:0;' +
+    'border-radius:14px;padding:6px 11px;margin:0 3px;cursor:pointer;text-decoration:none}' +
+    '.fhg-tag{max-width:40vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}' +
+    '.fhg-tl{left:6px;top:6px}.fhg-tr{right:6px;top:6px}.fhg-bl{left:6px;bottom:6px}.fhg-br{right:6px;bottom:6px}';
+  var box = null, LOAD = null, KEYS = null, keyOn = false;
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function style() { if (document.getElementById('fhg-css')) return; var s = el('style'); s.id = 'fhg-css'; s.textContent = CSS; (document.head || document.body).appendChild(s); }
+  function face(p) { if (p.emoji) return p.emoji; var w = String(p.name || '?').split(/\s+/); return (w[0].charAt(0) + (w[1] ? w[1].charAt(0) : '')).toUpperCase(); }
+  function open() { style(); if (!box) { box = el('div', 'fhg'); box.setAttribute('role', 'dialog'); document.body.appendChild(box); } box.innerHTML = ''; box.style.display = 'block'; return box; }
+  function close() { if (box) box.style.display = 'none'; }
+  function again() { ss(S.skip, '1'); root.location.reload(); }
+  // Done choosing: a change of person or of Guest reloads, so the app starts clean with the right saves and coins.
+  function chose(p) {
+    if (GUEST) { FH.endGuest(); return again(); }
+    if (SYNC && raw) {   // a syncing app: each kid plays from their own save, fetched from the Sheet first
+      var id = (p && p.id) || '';
+      if (id === ((ME && ME.id) || '')) { close(); tag(); return; }
+      if (!id) return again();
+      var b = open(); b.appendChild(el('h2', '', p.name)); b.appendChild(el('p', '', 'Getting your game...'));
+      return pull(p).then(function (r) { if (r === null) take(p.id, null); again(); });
+    }
+    if (((p && p.id) || '') !== ((LOAD && LOAD.id) || '')) return again();
+    close(); tag();
+  }
+  function goGuest() { ss(S.session, null); ss(S.mode, 'guest'); wipeGuest(); again(); }
+  function pinPad(p, cb) {
+    var b = open(), typed = '';
+    b.appendChild(el('h2', '', p.name));
+    b.appendChild(el('p', '', 'Type your PIN'));
+    var dots = el('div', 'fhg-dots', ''), msg = el('div', 'fhg-msg', ''); b.appendChild(dots); b.appendChild(msg);
+    var pad = el('div', 'fhg-pad');
+    function show() { dots.textContent = typed.replace(/./g, '●') || ' '; }
+    function go() {
+      if (typed.length < 4) { msg.textContent = 'A PIN has 4 numbers or more.'; return; }
+      msg.textContent = 'Checking...';
+      FH.signIn(p, typed).then(function (r) {
+        if (r.ok) { if (cb) cb(true); return; }
+        typed = ''; show(); msg.textContent = /wrong PIN/.test(r.error) ? 'Not that one. Try again.' : r.error;
+      });
+    }
+    '1 2 3 4 5 6 7 8 9 ⌫ 0 Go'.split(' ').forEach(function (k) {
+      var kb = el('button', k === 'Go' ? 'fhg-ok' : '', k); kb.type = 'button';
+      kb.onclick = function () { if (k === 'Go') return go(); if (k === '⌫') typed = typed.slice(0, -1); else if (typed.length < 8) typed += k; msg.textContent = ''; show(); };
+      pad.appendChild(kb);
+    });
+    b.appendChild(pad);
+    var back = el('button', 'fhg-x', 'Back'); back.type = 'button'; back.onclick = function () { if (cb) cb(false); }; b.appendChild(back);
+    KEYS = function (k) { if (/^[0-9]$/.test(k) && typed.length < 8) { typed += k; show(); } else if (k === 'Backspace') { typed = typed.slice(0, -1); show(); } else if (k === 'Enter') go(); };
+    if (!keyOn) { keyOn = true; document.addEventListener('keydown', function (e) {
+      if (KEYS && box && box.style.display !== 'none' && box.querySelector('.fhg-dots')) { KEYS(e.key); e.stopPropagation(); } }, true); }
+    show();
+  }
+  function picker(opts) {
+    var b = open(), cur = FH.session(), kids = FH.kids();
+    b.appendChild(el('h2', '', 'Who is playing?'));
+    if (opts.app) b.appendChild(el('p', '', opts.app));
+    if (GUEST) { var kg = el('button', 'fhg-go', '▶ Keep playing as Guest'); kg.type = 'button'; kg.onclick = function () { close(); tag(); }; b.appendChild(kg); }
+    else if (cur && cur.id) { var go = el('button', 'fhg-go', '▶ Play as ' + cur.name); go.type = 'button'; go.onclick = function () { chose(cur); }; b.appendChild(go); }
+    var row = el('div', 'fhg-row'), mine = FH.person();
+    kids.forEach(function (p) {
+      if (cur && cur.id === p.id && !GUEST) return;
+      var k = el('button', 'fhg-kid' + (mine && mine.id === p.id ? ' fhg-me' : '')); k.type = 'button'; k.style.background = p.color || '#607d8b';
+      k.appendChild(el('i', '', face(p))); k.appendChild(document.createTextNode(p.name + (p.hasPin ? ' 🔒' : '')));
+      k.onclick = function () {
+        if (!p.hasPin) return FH.signIn(p).then(function () { chose(p); });
+        pinPad(p, function (ok) { if (ok) chose(p); else picker(opts); });
+      };
+      row.appendChild(k);
+    });
+    b.appendChild(row);
+    if (!kids.length && !GUEST && !(cur && cur.id)) {
+      var pl = el('button', 'fhg-go', '▶ Play'); pl.type = 'button';
+      pl.onclick = function () { ss(S.session, JSON.stringify({id: '', name: ''})); chose(null); }; b.appendChild(pl);
+    }
+    if (!GUEST) { var gb = el('button', 'fhg-guest', 'Guest'); gb.type = 'button'; gb.appendChild(el('small', '', 'Play, but nothing is saved')); gb.onclick = goGuest; b.appendChild(el('div')).appendChild(gb); }
+    if (opts.home !== false) { var hm = el('a', 'fhg-home', '\uD83C\uDFE0 Family Hub'); hm.href = HUB; b.appendChild(el('div')).appendChild(hm); }
+  }
+  // The corner bar: the name tag (tap = switch or Guest) and a home button back to the Family Hub on every app.
+  var TAG = null, BAR = null, HOME = null, CORNER = 'tl', HUB = 'https://harrislaking.github.io/family-hub/';
+  function tag() {
+    style(); if (!TAG) {
+      BAR = el('div', 'fhg-bar fhg-' + CORNER);
+      TAG = el('button', 'fhg-tag'); TAG.type = 'button'; TAG.onclick = function () { var o = TAG.opts || {}; if (o.ask === false) { if (GUEST) { FH.endGuest(); again(); } return; } picker(o); };
+      HOME = el('a', 'fhg-hub', '\uD83C\uDFE0'); HOME.href = HUB; HOME.title = 'Family Hub'; HOME.setAttribute('aria-label', 'Family Hub');
+      BAR.appendChild(TAG); BAR.appendChild(HOME); document.body.appendChild(BAR);
+    }
+    label(); place(); if (!TAG.timer) { TAG.timer = setInterval(place, 1500); root.addEventListener('resize', place); }
+  }
+  // The tag's words: the kid and their Family coins (King 12-19), from the last state this device saw.
+  function label(short) {
+    if (!TAG || (TAG.opts && TAG.opts.ask === false)) return;
+    var p = FH.person(), c = p ? FH.coins() : null, has = !(c === null || c === undefined);
+    TAG.textContent = GUEST ? (short ? '🎈 Guest' : '🎈 Guest · nothing saved') :
+      !p ? '👤 Who?' : short ? p.name + (has ? ' 🪙 ' + c : '') : '👤 ' + p.name + (has ? ' · 🪙 ' + c : '');
+  }
+  // The bar never sits on a game's own button or title: try each corner, starting with the app's choice,
+  // and hide it while every corner is taken (games change screens, so look again every 1.5 s).
+  // A title counts by its words, not its full-width box, so a centred title leaves the corners free.
+  var HIT = 'button,a[href],input,select,textarea,[role=button],[onclick]';
+  function place() {
+    if (!TAG || !document.body || document.hidden || (box && box.style.display !== 'none')) return;   // nothing to move while hidden or picking
+    HOME.style.display = (TAG.opts && (TAG.opts.hub === false || TAG.opts.home === false)) ? 'none' : '';
+    var order = [CORNER].concat(['tl', 'tr', 'bl', 'br'].filter(function (c) { return c !== CORNER; }));
+    var all = document.querySelectorAll(HIT), boxes = [], i, j, r;
+    for (i = 0; i < all.length; i++) {
+      if (BAR.contains(all[i]) || (box && box.contains(all[i]))) continue;
+      r = all[i].getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && getComputedStyle(all[i]).visibility !== 'hidden') boxes.push(r);
+    }
+    var heads = document.querySelectorAll('h1,h2'), titles = [];
+    for (i = 0; i < heads.length && document.createRange; i++) {
+      if (box && box.contains(heads[i])) continue;
+      var rg = document.createRange(); rg.selectNodeContents(heads[i]); r = rg.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && getComputedStyle(heads[i]).visibility !== 'hidden') titles.push(r);
+    }
+    function clear(list, t) {
+      for (j = 0; j < list.length; j++) { r = list[j]; if (r.left < t.right + 4 && r.right > t.left - 4 && r.top < t.bottom + 4 && r.bottom > t.top - 4) return false; }
+      return true;
+    }
+    // First a corner clear of buttons and titles, then the same with the short tag (no 👤, no "·"); else one clear
+    // of buttons (a title may sit under it); else hide.
+    for (var pass = 0; pass < 3; pass++) { label(pass > 0); for (i = 0; i < order.length; i++) {
+      BAR.className = 'fhg-bar fhg-' + order[i];
+      var t = BAR.getBoundingClientRect();
+      if (clear(boxes, t) && (pass === 2 || clear(titles, t))) { BAR.style.visibility = ''; return; }
+    } }
+    BAR.style.visibility = 'hidden';
+  }
+  function gate(opts) {
+    LOAD = FH.person(); CORNER = /^(tl|tr|bl|br)$/.test(opts.corner) ? opts.corner : 'tl';
+    if (opts.ask === false) { tag(); TAG.opts = opts; if (GUEST) TAG.textContent = '\uD83C\uDF88 Guest \u00B7 tap to stop'; TAG.style.display = GUEST ? '' : 'none'; place(); return; }   // the app signs people in itself
+    tag(); TAG.opts = opts;
+    var go = +ss(S.go) || 0; ss(S.go, null);
+    if (ss(S.skip)) { ss(S.skip, null); return; }   // just chose, then reloaded
+    var cur = FH.session();
+    if (!GUEST && cur && cur.id && go && Date.now() - go < 600000) {   // came straight from the kids' page: no second "Play as"
+      chose(cur); if (FH.url()) FH.state().then(label, function () {}); return;
+    }
+    picker(opts);
+    // Fresh names from the Sheet, then draw the list again if it is still open
+    if (FH.url() && !GUEST) FH.state().then(function () { if (box && box.style.display !== 'none' && !box.querySelector('.fhg-dots')) picker(opts); }, function () {});
+  }
+
   root.FH = FH;
+  if (ME && root.addEventListener) {   // signed in on a syncing app: catch up with other devices, send changes, and send on leaving
+    pull(ME).then(function (r) { if (r === true) newer(); else push(); });
+    root.addEventListener('pagehide', function () { push(true); });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) return push(true);
+      pull(ME).then(function (r) { if (r === true) newer(); else push(); });   // picked up again: catch up with the other device first
+    });
+    root.addEventListener('online', function () { pull(ME).then(function (r) { if (r === true) newer(); else push(); }); });
+  }
   if (root.addEventListener) root.addEventListener('online', function () { FH.flush(); });
 })(typeof window !== 'undefined' ? window : this);
 /* FH-HUB END */
@@ -217,7 +554,10 @@ h2 { font-size: 26px; margin: 22px 0 10px; }
   }
   function me(s) {
     var p = FH.person(); if (!p || !s || !s.people) return null;
-    return s.people.filter(function (o) { return o.id === p.id; })[0] || null;
+    var m = s.people.filter(function (o) { return o.id === p.id; })[0] || null;
+    // A kid with a PIN has to have typed it on this tab (King 12-18: PINs for the older kids only)
+    if (m && m.hasPin) { var ses = FH.session(); if (!ses || ses.id !== m.id) return null; }
+    return m;
   }
 
   function render() {
@@ -244,8 +584,12 @@ h2 { font-size: 26px; margin: 22px 0 10px; }
     var anyParent = false;
     list.forEach(function (p) {
       var b = el('button', 'pbtn'); b.type = 'button'; b.style.background = p.color || '#607d8b';
-      b.appendChild(el('span', 'face', face(p))); b.appendChild(el('span', '', p.name));
-      b.onclick = function () { FH.setPerson(p); S.msg = ''; render(); refresh(); };
+      b.appendChild(el('span', 'face', face(p))); b.appendChild(el('span', '', p.name + (p.hasPin ? ' \uD83D\uDD12' : '')));
+      b.onclick = function () {
+        S.msg = '';
+        if (p.hasPin) FH.askPin(p, function (ok) { S.sig = ''; render(); if (ok) refresh(); });
+        else FH.signIn(p).then(function () { render(); refresh(); });
+      };
       if (p.role === 'kid') kids.appendChild(b); else { parents.appendChild(b); anyParent = true; }
     });
     show('grownLabel', anyParent);
@@ -289,7 +633,8 @@ h2 { font-size: 26px; margin: 22px 0 10px; }
     opt.forEach(function (c) { ex.appendChild(choreRow(c, false)); });
     show('extraBox', m.optionalOpen && opt.length > 0);
     var total = m.required ? m.required.total : 0, done = m.required ? m.required.done : 0;
-    $('prog').textContent = total ? (done >= total ? 'All my chores are done!' : done + ' of ' + total + ' done') : '';
+    var wait = req.some(function (c) { return c.state === 'waiting'; });
+    $('prog').textContent = total ? (done >= total ? (wait ? 'All my chores are in. Mom or Dad will check them.' : 'All my chores are done!') : done + ' of ' + total + ' done') : '';
     show('choresBox', m.role === 'kid' && m.chores.length > 0);
     // A chore waiting for Mom or Dad counts as done here (the Sheet counts it the same way).
     var free = done >= total;
@@ -332,7 +677,11 @@ h2 { font-size: 26px; margin: 22px 0 10px; }
     });
   }
 
-  $('notYou').onclick = function () { FH.setPerson(null); S.msg = ''; render(); };
+  $('notYou').onclick = function () { FH.signOut(); FH.setPerson(null); S.msg = ''; render(); };
+  // A signed-in kid who taps a game goes straight in as themselves, no second "Play as" (King 12-19).
+  Array.prototype.forEach.call(document.querySelectorAll('.links a'), function (a) {
+    a.addEventListener('click', function () { var me = FH.session(); if (me && me.id) FH.fromHub(); });
+  });
   S.state = FH.url() ? FH.last() : null;
   if (S.state && !(S.state.ok && S.state.people)) S.state = null;
   render();
