@@ -611,9 +611,8 @@ h2 { font-size: 26px; margin: 22px 0 10px; color: #2d4a3e; }
     } else if (c.state === 'waiting') {
       var w = el('div', 'wait'); w.appendChild(el('i', '', '⏳')); w.appendChild(document.createTextNode('Waiting for Mom or Dad')); row.appendChild(w);
     } else {
-      var b = el('button', 'done', S.busy === c.id ? '...' : 'Done'); b.type = 'button';
+      var b = el('button', 'done', 'Done'); b.type = 'button';
       b.setAttribute('data-chore', c.id);
-      if (S.busy) b.disabled = true;
       b.onclick = function () { act({fh: 'done', chore: c.id}, c.id); };
       row.appendChild(b);
     }
@@ -643,50 +642,61 @@ h2 { font-size: 26px; margin: 22px 0 10px; color: #2d4a3e; }
     var sb = $('statuses'); clear(sb);
     var list = S.withOpen ? othersOf(s, m.id).map(function (q) { return 'With ' + q.name; }) : statusList(s);
     list.forEach(function (t) {
-      var b = el('button', 'sbtn' + (t === m.doing ? ' on' : ''), S.busy === 'status:' + t ? '...' : t); b.type = 'button';
-      if (S.busy) b.disabled = true;
+      var b = el('button', 'sbtn' + (t === m.doing ? ' on' : ''), t); b.type = 'button';
       b.onclick = function () { S.withOpen = false; act({fh: 'status', text: t}, 'status:' + t); };
       sb.appendChild(b);
     });
     var wb = el('button', 'sbtn' + (S.withOpen ? ' on' : ''), S.withOpen ? 'Back' : 'With...'); wb.type = 'button';
-    if (S.busy) wb.disabled = true;
     wb.onclick = function () { S.withOpen = !S.withOpen; render(); };
     sb.appendChild(wb);
-    if (m.doing) {   // clears the pick: back to the chore list on the TV
-      var cb = el('button', 'sbtn', S.busy === 'status:' ? '...' : 'Just around the house'); cb.type = 'button';
-      if (S.busy) cb.disabled = true;
-      cb.onclick = function () { act({fh: 'status', text: ''}, 'status:'); };
+    if (!S.withOpen) {   // King 12-19: a real pick ("Around the house"), so the TV shows them wandering, not their next chore
+      var cb = el('button', 'sbtn' + (m.doing === AROUND ? ' on' : ''), 'Just around the house'); cb.type = 'button';
+      cb.onclick = function () { act({fh: 'status', text: AROUND}, 'status:' + AROUND); };
       sb.appendChild(cb);
     }
   }
 
   // King 12-19: School, Work, At the store and Cleaning are always offered, plus "With..." then a name from the People tab.
-  var EXTRA_STATUSES = ['School', 'Work', 'At the store', 'Cleaning'];
+  var EXTRA_STATUSES = ['School', 'Work', 'At the store', 'Cleaning'], AROUND = 'Around the house';
   function statusList(st) {
     var base = ((st && st.settings && st.settings.statuses) || []).map(function (t) { return String(t).trim(); }).filter(function (t) { return t; });
     var low = base.map(function (t) { return t.toLowerCase(); });
     EXTRA_STATUSES.forEach(function (t) { if (low.indexOf(t.toLowerCase()) < 0) base.push(t); });
-    return base;
+    return base.filter(function (t) { return !/around the house/i.test(t); });   // it has its own button
   }
   function othersOf(st, id) { return ((st && st.people) || []).filter(function (q) { return q.id !== id && q.name; }); }
+  // King 12-19 ("the kids thought it was broke"): a tap shows at once; the hub saves it in the background (2-6 s).
+  // If the hub says no, the page goes back to the hub's copy and says so.
+  function guess(st, x) {
+    var c = JSON.parse(JSON.stringify(st)), m = c.people.filter(function (o) { return o.id === x.person; })[0]; if (!m) return st;
+    if (x.fh === 'done') m.chores.forEach(function (ch) {
+      if (ch.id === x.chore && ch.state === 'todo') { ch.state = 'waiting'; if (!ch.optional && m.required) m.required.done = (m.required.done || 0) + 1; }
+    });
+    if (x.fh === 'status') { m.doing = x.text; m.current = x.text ? {chore: x.text, room: '', kind: 'status'} : m.current; }
+    return c;
+  }
   function act(x, busyKey) {
-    var p = FH.person(); if (!p || S.busy) return;
-    x.person = p.id; S.busy = busyKey; S.msg = ''; render();
+    var p = FH.person(); if (!p || !S.state) return;
+    x.person = p.id; S.msg = '';
+    if (!S.server) S.server = S.state;
+    S.state = guess(S.state, x); S.pending = (S.pending || 0) + 1; var my = S.seq = (S.seq || 0) + 1;
+    render();
     FH.post(x).then(function (s) {
-      S.busy = null;
-      if (s && s.ok && s.people) { S.state = s; S.offline = false; }
-      else S.msg = (s && s.error) ? 'Oops: ' + s.error : 'Oops, that did not work. Try again.';
+      S.pending--;
+      if (s && s.ok && s.people) { S.server = s; S.offline = false; if (my === S.seq) S.state = s; }
+      else { S.state = S.server; S.msg = (s && s.error) ? 'Oops, not saved: ' + s.error : 'Oops, that did not save. Try again.'; }
       render();
     }, function () {
-      S.busy = null; S.offline = true; S.msg = 'No connection. Try again soon.'; render();
+      S.pending--; S.state = S.server; S.offline = true; S.msg = 'No connection. That did not save. Try again soon.'; render();
     });
   }
 
   function refresh() {
     if (!FH.url()) { render(); return; }
-    if (S.busy) return;
+    if (S.busy || S.pending) return;
     FH.state().then(function (s) {
-      if (s && s.ok && s.people) { S.state = s; S.offline = false; }
+      if (S.pending) return;   // a tap went out meanwhile: its answer is newer
+      if (s && s.ok && s.people) { S.state = S.server = s; S.offline = false; }
       render();
     }, function () {
       S.offline = true; if (!S.state) S.state = FH.last(); render();

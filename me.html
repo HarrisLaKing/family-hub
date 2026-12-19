@@ -620,12 +620,12 @@ h2 { font-size: 26px; margin: 24px 0 8px; color: #2d4a3e; }
     return card;
   }
   // King 12-19: School, Work, At the store and Cleaning are always offered, plus "With..." then a name from the People tab.
-  var EXTRA_STATUSES = ['School', 'Work', 'At the store', 'Cleaning'];
+  var EXTRA_STATUSES = ['School', 'Work', 'At the store', 'Cleaning'], AROUND = 'Around the house';
   function statusList(st) {
     var base = ((st && st.settings && st.settings.statuses) || []).map(function (t) { return String(t).trim(); }).filter(function (t) { return t; });
     var low = base.map(function (t) { return t.toLowerCase(); });
     EXTRA_STATUSES.forEach(function (t) { if (low.indexOf(t.toLowerCase()) < 0) base.push(t); });
-    return base;
+    return base.filter(function (t) { return !/around the house/i.test(t); });   // it has its own button
   }
   function othersOf(st, id) { return ((st && st.people) || []).filter(function (q) { return q.id !== id && q.name; }); }
   // King 12-19: change what you're doing from your own page too, any time, chores or not.
@@ -633,7 +633,7 @@ h2 { font-size: 26px; margin: 24px 0 8px; color: #2d4a3e; }
     var now = $('doingNow'), box = $('doingBtns'); clear(box);
     now.textContent = m.doing ? 'I am: ' + m.doing : 'Nothing picked. The TV shows your chores.';
     var list = S.withOpen ? othersOf(S.state, m.id).map(function (q) { return 'With ' + q.name; }) : statusList(S.state);
-    if (m.doing && !S.withOpen) list.push('');
+    if (!S.withOpen) list.push(AROUND);
     list.push('\u0001');   // the With... / Back button
     list.forEach(function (t) {
       if (t === '\u0001') {
@@ -641,13 +641,15 @@ h2 { font-size: 26px; margin: 24px 0 8px; color: #2d4a3e; }
         w.onclick = function () { S.withOpen = !S.withOpen; S.sig = ''; render(); };
         box.appendChild(w); return;
       }
-      var b = el('button', t && t === m.doing ? 'on' : '', S.busy === t ? '...' : (t || 'Just around the house')); b.type = 'button';
-      if (S.busy !== null && S.busy !== undefined) b.disabled = true;
-      b.onclick = function () {
-        S.busy = t; S.withOpen = false; S.sig = ''; render();
+      var b = el('button', t && t === m.doing ? 'on' : '', t === AROUND ? 'Just around the house' : t); b.type = 'button';
+      b.onclick = function () {   // shows at once; the hub saves it in the background (King 12-19: "they thought it was broke")
+        var before = S.state, my = S.dseq = (S.dseq || 0) + 1;
+        var c = JSON.parse(JSON.stringify(S.state)); c.people.forEach(function (o) { if (o.id === m.id) { o.doing = t; o.current = {chore: t, room: '', kind: 'status'}; } });
+        S.state = c; S.withOpen = false; S.sig = ''; render();
         FH.post({fh: 'status', person: m.id, text: t}).then(function (s) {
-          S.busy = null; if (s && s.ok && s.people) S.state = s; S.sig = ''; render();
-        }, function () { S.busy = null; S.sig = ''; render(); $('doingNow').textContent = 'No connection: not saved.'; });
+          if (s && s.ok && s.people) { if (my === S.dseq) S.state = s; S.sig = ''; render(); }
+          else { S.state = before; S.sig = ''; render(); $('doingNow').textContent = 'Not saved: ' + ((s && s.error) || 'try again') + '.'; }
+        }, function () { S.state = before; S.sig = ''; render(); $('doingNow').textContent = 'No connection: not saved.'; });
       };
       box.appendChild(b);
     });

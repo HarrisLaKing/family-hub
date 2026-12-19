@@ -1088,6 +1088,7 @@ function legs(from, r) {
 }
 // A picture for each thing a person can be doing, so a child who can't read yet can find it (King 12-18)
 const ICONS = [
+  [/around the house/, '\u{1F3E0}'],
   [/^with /, '\u{1F465}'], [/(^|\s)school\b/, '\u{1F3EB}'], [/(^|\s)work\b/, '\u{1F4BC}'], [/store|shop|errand/, '\u{1F6D2}'],
   [/switch|nintendo/, '\u{1F3AE}'], [/\beat|breakfast|lunch|dinner|snack|meal/, '\u{1F37D}\uFE0F'], [/\bread|\bbook/, '\u{1F4D6}'],
   [/\barts?\b|craft|draw|color/, '\u{1F3A8}'], [/computer|laptop/, '\u{1F4BB}'], [/homework|school/, '\u{1F4DD}'], [/youtube/, '\u{1F4F1}'],
@@ -1150,7 +1151,7 @@ function statusList() {
   const base = (lastState && lastState.settings && Array.isArray(lastState.settings.statuses) && lastState.settings.statuses.filter(String).length ?
     lastState.settings.statuses : DEFAULT_STATUSES).map(String).filter(function (x) { return x.trim(); }).slice(0, 30);
   const have = base.map(norm);
-  return base.concat(EXTRA_STATUSES.filter(function (x) { return have.indexOf(norm(x)) < 0; }));
+  return base.concat(EXTRA_STATUSES.filter(function (x) { return have.indexOf(norm(x)) < 0; })).filter(function (x) { return !/around the house/.test(norm(x)); });
 }
 // Away (school, work, the store) and "With <name>" (King 12-19). -> {away} | {follow: person} | null
 const AWAY_RX = /(^|\s)(school|work|store|shop|shopping|errands?|away)\b/;
@@ -1179,7 +1180,7 @@ function openPicker(id) {
   };
   for (const t of list) add(t, iconFor(t) || '\u{1F4AC}', t);
   add('\u0001with', '\u{1F465}', 'With\u2026');   // then: who with
-  add('', '\u{1F3E0}', 'Just around the house');   // clears it: they wander again
+  add('Around the house', '\u{1F3E0}', 'Just around the house');   // a real pick (King 12-19): they wander, the TV doesn't fall back to a chore
   document.getElementById('picker').classList.add('on');
 }
 // The second step of "With...": everyone else on the People tab (King 12-19: "with mom, with Tristan, or just select one of the people")
@@ -1220,13 +1221,18 @@ function pick(text) {
   if (text === '\u0001with') { const me = (lastPeople || []).find(function (p) { return p.id === pickFor; }); openWith((me ? me.name : '') + ' is with\u2026', pickFor, 'With '); return; }
   const id = pickFor; closePicker(); if (!id) return;
   if (lastSource === 'demo') { demoPicks[id] = text; renderMap(demoState(demoTick)); return; }
-  setTag('Saving\u2026');
+  const undo = lastState;
+  if (lastState) {   // show it at once; the hub's answer follows in a few seconds (King 12-19)
+    const c = JSON.parse(JSON.stringify(lastState)); c.people.forEach(function (p) { if (p.id === id) p.doing = text; }); renderMap(c);
+  }
+  setTag('Saving\u2026'); saving++;
   window.FH.post({ fh: 'status', person: id, text: text }).then(function (s) {
-    if (!(s && s.ok && s.people)) { setTag('\u26a0 Not saved: ' + ((s && s.error) || 'the hub said no')); return; }
+    saving--;
+    if (!(s && s.ok && s.people)) { if (undo) renderMap(undo); setTag('\u26a0 Not saved: ' + ((s && s.error) || 'the hub said no')); return; }
     lastSource = 'live'; renderMap(s);
     const me = s.people.find(function (p) { return p.id === id; });
     setTag('Saved \u00b7 ' + hhmm(new Date()));
-  }, function () { setTag('\u26a0 No connection: not saved'); });
+  }, function () { saving--; if (undo) renderMap(undo); setTag('\u26a0 No connection: not saved'); });
 }
 document.getElementById('rows').addEventListener('click', function (e) { const c = e.target.closest('.doing[data-id]'); if (c) openPicker(c.dataset.id); });
 document.getElementById('rows').addEventListener('keydown', function (e) { const c = e.target.closest('.doing[data-id]'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPicker(c.dataset.id); } });
@@ -1280,7 +1286,7 @@ function place(p, at, r) {
   }
   return { x: at.x, z: at.z };
 }
-const isFree = function (info) { const k = (info.current || {}).kind; return !k || k === 'free'; };
+const isFree = function (info) { const c = info.current || {}, k = c.kind; return !k || k === 'free' || (k === 'status' && /around the house/.test(norm(c.chore))); };
 function pickWins(s) { (s && s.people || []).forEach(function (p) { if (p && p.doing) p.current = {chore: p.doing, room: '', kind: 'status'}; }); return s; }   // a pick always wins (King 12-19), also with an older script
 function renderMap(state) {
   pickWins(state);
@@ -1442,12 +1448,13 @@ function frame() {
 
 /* ---------------- data: poll the hub every 5 s; the last state seen when offline ---------------- */
 const hhmm = function (d) { return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
-let busy = false;
+let busy = false, saving = 0;   // saving: a pick is on its way; a poll now would show the old copy for a moment
 function poll() {
-  if (busy) return; busy = true;
+  if (busy || saving) return; busy = true;
   let p;
   try { p = window.FH.state(); } catch (e) { p = Promise.reject(e); }
   p.then(function (s) {
+    if (saving) return;   // a pick went out while this was on its way: its answer is newer
     if (s && s.ok && s.people) { lastSource = 'live'; renderMap(s); setTag('Live · ' + hhmm(new Date())); }
     else offline(s && s.error ? s.error : 'hub said no');
   }, function (e) { offline(e && e.message); }).then(function () { busy = false; }, function () { busy = false; });
