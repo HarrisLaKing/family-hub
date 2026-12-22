@@ -90,6 +90,8 @@ h2 { font-size: 26px; margin: 24px 0 8px; color: #2d4a3e; }
     <div id="doingBtns" class="dbtns"></div>
     <h2>Notes from Mom and Dad</h2>
     <div id="notes"></div>
+    <h2>My reading quizzes</h2>
+    <div id="quizzes"></div>
     <h2>What else I did (last 30 days)</h2>
     <div id="items"></div>
   </div>
@@ -551,7 +553,7 @@ h2 { font-size: 26px; margin: 24px 0 8px; color: #2d4a3e; }
   function render() {
     var hasUrl = !!FH.url(), m = me();
     var screen = !hasUrl ? 'setup' : (!S.state ? 'wait' : (m ? 'main' : 'pick'));
-    var sig = JSON.stringify([screen, S.offline, m, S.mine, S.withOpen, screen === 'pick' ? FH.kids() : null]);
+    var sig = JSON.stringify([screen, S.offline, m, S.mine, S.quiz, S.withOpen, screen === 'pick' ? FH.kids() : null]);
     if (sig === S.sig) return; S.sig = sig;
     show('setup', screen === 'setup'); show('pick', screen === 'pick'); show('main', screen === 'main');
     $('net').textContent = S.offline ? (S.state ? 'No connection right now. This is what we saw last.' : 'No connection yet. Try again when the Wi-Fi is on.') : '';
@@ -654,7 +656,43 @@ h2 { font-size: 26px; margin: 24px 0 8px; color: #2d4a3e; }
       box.appendChild(b);
     });
   }
+  // Home AR's finished quizzes, from the same Sheet (Results tab), whatever device they were taken on.
+  // Points count once per book, on the first pass, as Home AR does.
+  function loadQuizzes(m, learned) {
+    var now = Date.now();
+    if (S.quizFor === m.id && S.quizLearn === learned && now - S.quizAt < 300000) return;
+    if (S.quizFor !== m.id) S.quiz = null;
+    S.quizFor = m.id; S.quizLearn = learned; S.quizAt = now;
+    var id = 'u-' + String(m.name).trim().replace(/\s+/g, ' ').toLowerCase();
+    fetch(FH.url() + '?a=read', {redirect: 'follow'}).then(function (r) { return r.json(); }).then(function (x) {
+      if (!x || !x.ok || S.quizFor !== m.id) { S.quizAt = 0; return; }
+      var passed = {}, points = 0, books = 0;
+      var list = (x.results || []).filter(function (q) { return String(q.readerid) === id; })
+        .sort(function (a, b) { return a.when < b.when ? -1 : (a.when > b.when ? 1 : 0); })
+        .map(function (q) {
+          var ok = String(q.passed).toLowerCase() === 'yes', p = 0;
+          if (ok && !passed[q.bookid]) { passed[q.bookid] = 1; books++; p = Number(q.points) || 0; points += p; }
+          return {book: q.book || q.bookid, right: q.right, total: q.total, passed: ok, points: p, when: q.when};
+        });
+      S.quiz = {list: list.reverse(), points: Math.round(points * 10) / 10, books: books}; render();
+    })['catch'](function () { S.quizAt = 0; });
+  }
+  function renderQuizzes() {
+    var box = $('quizzes'), z = S.quiz; clear(box);
+    if (!z) { box.appendChild(el('div', 'empty', S.offline ? 'Can\'t load right now.' : 'Loading...')); return; }
+    if (!z.list.length) { box.appendChild(el('div', 'empty', 'No quizzes yet. Finish one in Home AR, and it shows here.')); return; }
+    box.appendChild(el('div', 'totals', plural(z.books, 'book') + ' passed · ' + z.points.toFixed(1) + ' reading points'));
+    z.list.slice(0, 30).forEach(function (q) {
+      var card = el('div', 'item'), head = el('div', 'head'), w = el('div', 'what');
+      head.appendChild(el('div', 'ic', q.passed ? '📗' : '📖'));
+      w.appendChild(el('b', '', q.book));
+      w.appendChild(el('span', '', when(q.when) + ' · ' + q.right + ' of ' + q.total + ' right · ' + (q.passed ? 'Passed!' : 'Read it again and try once more') +
+        (q.points ? ' · ' + q.points.toFixed(1) + ' reading points' : '')));
+      head.appendChild(w); card.appendChild(head); box.appendChild(card);
+    });
+  }
   function renderMain(m) {
+    renderQuizzes();
     renderDoing(m);
     drawAvatar($('avatar'), m);
     $('myName').textContent = m.name;
@@ -684,7 +722,7 @@ h2 { font-size: 26px; margin: 24px 0 8px; color: #2d4a3e; }
     var asked = !!(p && S.state && me());
     (asked ? FH.post({fh: 'mine', person: p.id}) : FH.state()).then(function (s) {
       s = s || {};
-      if (s && s.ok && s.people) { S.state = s; S.offline = false; if (s.mine) S.mine = s.mine; }
+      if (s && s.ok && s.people) { S.state = s; S.offline = false; if (s.mine) { S.mine = s.mine; if (me()) loadQuizzes(me(), s.mine.total.learn); } }
       else if (s && s.error && /PIN/.test(s.error)) { FH.signOut(); S.mine = null; }
       render();
       if (!asked && me()) load();   // signed in from the last state: now fetch the page itself
